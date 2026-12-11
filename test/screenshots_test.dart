@@ -1,0 +1,1065 @@
+@Tags(['screenshot'])
+library;
+
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:dreamfall/audio/sfx.dart';
+import 'package:dreamfall/core/item_bestand.dart';
+import 'package:dreamfall/core/items.dart';
+import 'package:dreamfall/core/level_session.dart';
+import 'package:dreamfall/core/profil_repository.dart';
+import 'package:dreamfall/core/setup.dart';
+import 'package:dreamfall/game/dreamfall_game.dart';
+import 'package:dreamfall/main.dart';
+import 'package:dreamfall/minigames/code_knacker.dart';
+import 'package:dreamfall/minigames/memory.dart';
+import 'package:dreamfall/minigames/puzzle.dart';
+import 'package:dreamfall/pixel/grummel.dart';
+import 'package:dreamfall/pixel/item_sprites.dart';
+import 'package:dreamfall/pixel/px.dart';
+import 'package:dreamfall/ui/ende_screens.dart';
+import 'package:dreamfall/ui/minigames/minigame_screen.dart';
+import 'package:dreamfall/ui/profile/buehne.dart';
+import 'package:dreamfall/ui/profile/kinder_screens.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/profile_rig.dart' as rig;
+import 'helpers/puzzle_tapper.dart';
+
+/// Screenshot-Harness: lädt die echte Pixel-Schrift, rendert die wichtigsten
+/// Screens in zwei Gerätegrößen und schreibt PNGs nach `build/screenshots/`
+/// (CI lädt den Ordner als Artefakt `screenshots` hoch). Dieselben Szenen
+/// prüfen zwei Dinge (ux-spec 2.4: „Kein Text unter Stufe 0,8“):
+/// 1. die **Sollgröße** jedes [buehnenText] gegen Stufe 0,8 (absolut, R3-04),
+/// 2. dass kein Text per FittedBox unter 80 % seiner Sollgröße schrumpft.
+///
+/// Lokal/CI: `flutter test --tags screenshot`. Der normale `flutter test`-Lauf
+/// schließt diesen Test über `--exclude-tags screenshot` aus (B8, R1-17).
+
+const _outDir = 'build/screenshots';
+/// B8: Die Spec verbietet Text unter Stufe 0,8 (ux-spec 2.4).
+const _minScale = 0.8;
+
+class _Device {
+  const _Device(this.name, this.w, this.h);
+  final String name;
+  final double w;
+  final double h;
+}
+
+const _devices = [_Device('phone', 1080, 2400), _Device('fold', 1812, 2176)];
+
+Future<void> _loadFont() async {
+  final bytes = File('assets/fonts/PressStart2P-Regular.ttf').readAsBytesSync();
+  final loader = FontLoader('PressStart2P')
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+}
+
+String? _textOf(RenderObject o) {
+  if (o is RenderParagraph) return o.text.toPlainText();
+  String? r;
+  o.visitChildren((c) => r ??= _textOf(c));
+  return r;
+}
+
+/// Sollgrößen, die absolut zu klein sind (R3-04 / R2b-10(f)).
+///
+/// Geprüft wird die **angeforderte Stufe** aus [BuehnenTextStufe] gegen den
+/// absoluten Mindestwert [minStufe] (ux-spec 2.4: keine Stufe unter 0,8).
+/// Vorher wurde nur relativ gemessen, wie stark ein Text innerhalb seiner
+/// FittedBox schrumpft — ein Text mit `size: 0.6`, der gar nicht schrumpfte,
+/// bestand den Test.
+///
+/// Texte ohne Marker (HUD, Minigames) haben eine eigene Skala; sie werden
+/// weiter über [_geschrumpfteTexte] geprüft.
+List<String> _zuKleineSollgroessen(WidgetTester tester, {double minStufe = _minScale}) {
+  final bad = <String>[];
+  for (final element in tester.allElements) {
+    if (element.widget is! FittedBox) continue;
+    final stufe = _stufeVon(element);
+    if (stufe == null) continue;
+    if (stufe < minStufe - 1e-9) {
+      final text = _textOf(
+        element.findRenderObject() ?? tester.binding.renderViews.first,
+      );
+      bad.add(
+        'Stufe ${stufe.toStringAsFixed(2)} < ${minStufe.toStringAsFixed(2)} '
+        '„${text?.replaceAll('\n', ' / ')}“',
+      );
+    }
+  }
+  return bad;
+}
+
+/// Stufe des umgebenden [BuehnenTextStufe], falls der Text so gebaut wurde.
+double? _stufeVon(Element element) {
+  double? stufe;
+  element.visitAncestorElements((a) {
+    final w = a.widget;
+    if (w is BuehnenTextStufe) {
+      stufe = w.stufe;
+      return false;
+    }
+    return true;
+  });
+  return stufe;
+}
+
+/// Alle FittedBox-Texte, die stärker als [_minScale] schrumpfen.
+List<String> _geschrumpfteTexte(WidgetTester tester) {
+  final bad = <String>[];
+  void visit(RenderObject o) {
+    if (o is RenderFittedBox) {
+      final c = o.child;
+      if (c != null && c.hasSize && c.size.width > 0 && c.size.height > 0) {
+        final k = min(
+          o.size.width / c.size.width,
+          o.size.height / c.size.height,
+        );
+        if (k < _minScale - 0.002) {
+          bad.add('${(k * 100).round()} % „${_textOf(c)?.replaceAll('\n', ' / ')}“');
+        }
+      }
+    }
+    o.visitChildren(visit);
+  }
+
+  visit(tester.binding.renderViews.first);
+  return bad;
+}
+
+class _Rig {
+  _Rig(this.tester, this.device);
+
+  final WidgetTester tester;
+  final _Device device;
+  final key = GlobalKey();
+
+  void setUpView() {
+    tester.view.physicalSize = Size(device.w, device.h);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> pumpApp(Widget app) async {
+    await tester.pumpWidget(RepaintBoundary(key: key, child: app));
+    await run(20);
+  }
+
+  Future<void> run(int frames) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  Future<void> tapText(String t) async {
+    await tester.tap(find.text(t), warnIfMissed: false);
+    await run(10);
+  }
+
+  /// PNG schreiben und danach die Schrumpf-Prüfung.
+  Future<void> shot(String name) async {
+    await tester.runAsync(() async {
+      final b =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final img = await b.toImage(pixelRatio: tester.view.devicePixelRatio);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      Directory(_outDir).createSync(recursive: true);
+      File('$_outDir/${device.name}-$name.png')
+          .writeAsBytesSync(data!.buffer.asUint8List());
+    });
+    expect(
+      _zuKleineSollgroessen(tester),
+      isEmpty,
+      reason: '${device.name}/$name: Text mit Sollgröße unter Stufe 0,8',
+    );
+    expect(
+      _geschrumpfteTexte(tester),
+      isEmpty,
+      reason:
+          '${device.name}/$name: Text unter ${_minScale * 100} % geschrumpft',
+    );
+  }
+
+  /// Name muss vollständig ins Eingabefeld passen.
+  void expectFieldFits() {
+    final ed = tester.widget<EditableText>(find.byType(EditableText));
+    final tp = TextPainter(
+      text: TextSpan(text: ed.controller.text, style: ed.style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    expect(
+      tp.width,
+      lessThanOrEqualTo(tester.getSize(find.byType(EditableText)).width),
+      reason: 'Name „${ed.controller.text}“ passt nicht ins Feld',
+    );
+  }
+
+  DreamfallGame get game => tester
+      .widget<GameWidget<DreamfallGame>>(find.byType(GameWidget<DreamfallGame>))
+      .game!;
+}
+
+const _kid = PlayerSetup(name: 'Maximilian', albtraumName: 'Grummelmax');
+
+void main() {
+  setUpAll(_loadFont);
+  setUp(() => Sfx.out = SilentAudio());
+
+  for (final d in _devices) {
+    testWidgets('${d.name}: Auswahl (Schritt 1, 2, Intro, Albtraum taufen)', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(
+        DreamfallApp(seed: 3, repository: InMemoryProfilRepository()),
+      );
+      await r.shot('a1-willkommen');
+      await r.tapText('Einrichten');
+      await r.shot('a3-sperre');
+      await rig.loeseSperre(tester);
+      await r.shot('a4a-alter');
+      await r.tapText('8');
+      await r.shot('a4a-alter-gewaehlt');
+      await r.tapText('Weiter');
+      await r.shot('a4b-gruselstufe');
+      await r.tapText('Weiter');
+      await r.shot('a4c-uebergabe');
+      await r.tapText('Los!');
+
+      await r.tapText('Mädchen');
+      await tester.enterText(find.byType(TextField), 'Maximilian');
+      await r.run(10);
+      r.expectFieldFits();
+      await r.shot('setup1-name');
+      await r.tapText('Weiter');
+
+      expect(find.text('Wer kommt mit?'), findsOneWidget);
+      await r.tapText('Schnuffi');
+      await r.shot('setup2-begleiter');
+      await r.tapText('Weiter');
+
+      await r.run(30);
+      await r.shot('intro1');
+      await r.tapText('Weiter');
+      await r.tapText('Weiter');
+      await r.tapText('Weiter');
+
+      expect(find.text('Dein Monsterchen'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Grummelmax');
+      await r.run(10);
+      r.expectFieldFits();
+      await r.shot('setup3-albtraum');
+    });
+
+    testWidgets('${d.name}: Profile (A1 mit 4 Profilen, A2, A5, A8, A9)', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      final repo = rig.repoMit([
+        rig.testProfil(
+          slot: 1,
+          name: 'WWWWWWWWWW',
+          albtraum: 'Grummelmax',
+          naechstesLevel: 11,
+          sterne: [4, 4, 3, 4, 2, 4, 3, 4, 4, 2, ...List.filled(6, 0)],
+          geschafft: [for (var i = 0; i < 16; i++) i < 10],
+        ),
+        rig.testProfil(slot: 2, name: 'MMMMMMMMMM', alter: 8),
+        rig.testProfil(slot: 3, name: 'Emma', alter: 4),
+        rig.testProfil(slot: 4, name: 'Jonathan', alter: 9),
+      ]);
+      await r.pumpApp(DreamfallApp(seed: 3, repository: repo));
+      await r.shot('a1-profilauswahl-4');
+
+      await r.tapText('WWWWWWWWWW');
+      await r.shot('a2-weiterspielen');
+      await rig.tapKey(tester, 'mutbuch');
+      await r.run(20);
+      await r.shot('a8-mutbuch');
+      await rig.tapKey(tester, 'zahnrad');
+      await rig.loeseSperre(tester);
+      await r.shot('a5-eltern-menue');
+
+      await rig.tapText(tester, 'Zur Profilauswahl');
+      await r.tapText('WWWWWWWWWW');
+      await r.tapText('Weiter träumen');
+      await r.run(30);
+      await tester.binding.handlePopRoute();
+      await r.run(10);
+      expect(find.text('Pause'), findsOneWidget);
+      await r.shot('a9-pause');
+    });
+
+    testWidgets('${d.name}: Mut-Buch leer, Profil bearbeiten', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+      final repo = rig.repoMit([rig.testProfil(name: 'Mira')]);
+      await r.pumpApp(DreamfallApp(seed: 3, repository: repo));
+      await r.tapText('Mira');
+      await rig.tapKey(tester, 'mutbuch');
+      await r.run(20);
+      await r.shot('a8-mutbuch-leer');
+      await rig.tapKey(tester, 'zahnrad');
+      await rig.loeseSperre(tester);
+      await rig.tapKey(tester, 'aendern-1');
+      await r.run(10);
+      await r.shot('a6-profil-aendern');
+    });
+
+    testWidgets('${d.name}: Level 1 mit HUD', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      expect(find.text('Level 1'), findsOneWidget);
+      await r.shot('level1-hud');
+    });
+
+    // Welten 3 und 4: Start und mit Nebel/Grummel im Bild.
+    for (final (level, tag) in [(9, 'unterwasser'), (13, 'suesswald')]) {
+      testWidgets('${d.name}: Level $level ($tag) Start und Nebel', (
+        tester,
+      ) async {
+        final r = _Rig(tester, d)..setUpView();
+        await r.pumpApp(DreamfallApp(seed: 3, startLevel: level, setup: _kid));
+        await r.run(30);
+        expect(find.text('Level $level'), findsOneWidget);
+        await r.shot('level$level-$tag-start');
+        final fog = r.game.session.fog;
+        fog.elapsed = fog.timeLimit * 0.12;
+        await r.run(30);
+        await r.shot('level$level-$tag-nebel');
+        // Figur an die Tür: Himmel/Hintergrund und obere Wand im Bild
+        fog.elapsed = 0;
+        final sess = r.game.session;
+        sess.mover.cell = sess.plan.maze.exit;
+        await r.run(90);
+        await r.shot('level$level-$tag-himmel');
+      });
+    }
+
+    testWidgets('${d.name}: Minigame-Pergament mit Erklärung', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.currentPuzzle = createPuzzle(MinigameType.sudoku, 1, Random(1));
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
+      await r.shot('minigame-sudoku-erklaerung');
+      await dismissIntro(tester);
+      await r.run(10);
+      await r.shot('minigame-sudoku-spiel');
+    });
+
+    // Die vier neuen Minigames: Anfang und schwerster Rang der Gruppe.
+    for (final (type, rang, tag) in [
+      (MinigameType.schiebepuzzle, 0, 'schiebepuzzle-r0'),
+      (MinigameType.schiebepuzzle, 4, 'schiebepuzzle-r4'),
+      (MinigameType.schiebepuzzle, 6, 'schiebepuzzle-r6'),
+      (MinigameType.rohre, 0, 'rohre-r0'),
+      (MinigameType.rohre, 6, 'rohre-r6'),
+      (MinigameType.waage, 0, 'waage-r0'),
+      (MinigameType.waage, 5, 'waage-r5'),
+      (MinigameType.memory, 0, 'memory-r0'),
+      (MinigameType.memory, 6, 'memory-r6'),
+      // R4e: die alten Spiele mit 48-dp-Tippflächen, leichtester/schwerster Rang.
+      (MinigameType.wortraten, 0, 'wortraten-r0'),
+      (MinigameType.wortraten, 6, 'wortraten-r6'),
+      (MinigameType.sudoku, 0, 'sudoku-r0'),
+      (MinigameType.sudoku, 6, 'sudoku-r6'),
+      (MinigameType.logik, 0, 'logik-r0'),
+      (MinigameType.logik, 6, 'logik-r6'),
+    ]) {
+      testWidgets('${d.name}: Minigame $tag', (tester) async {
+        final r = _Rig(tester, d)..setUpView();
+        await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+        await r.run(30);
+        final g = r.game;
+        g.currentPuzzle = createPuzzle(type, rang, Random(1));
+        g.overlays.add(Overlays.puzzle);
+        await r.run(20);
+        await dismissIntro(tester);
+        await r.run(10);
+        await r.shot('minigame-$tag');
+        if (type == MinigameType.memory) {
+          final m = g.currentPuzzle! as MemoryPuzzle;
+          final a = m.matched.indexOf(false);
+          final b = [
+            for (var i = 0; i < m.cards.length; i++)
+              if (i != a && m.cards[i] == m.cards[a]) i,
+          ].single;
+          await tapKey(tester, 'memory-$a');
+          await tapKey(tester, 'memory-$b');
+          await r.run(10);
+          await r.shot('minigame-$tag-paar');
+        }
+      });
+    }
+
+    // Code-Knacker mit 10 Versuchen (R4: 4 Steine, 6 Farben) und Auflösung.
+    testWidgets('${d.name}: Code-Knacker Historie und Auflösung', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      final c = createPuzzle(MinigameType.codeKnacker, 4, Random(1))
+          as CodePuzzle;
+      g.session.started = true;
+      g.currentPuzzle = c;
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      await dismissIntro(tester);
+      await r.run(10);
+      await r.shot('minigame-code-leer');
+      for (var i = 0; i < c.maxRows; i++) {
+        var versuch = [for (var j = 0; j < c.length; j++) (i + j) % c.colors];
+        if (versuch.join() == c.code.join()) versuch = versuch.reversed.toList();
+        if (versuch.join() == c.code.join()) versuch[0] = (versuch[0] + 1) % c.colors;
+        for (final k in versuch) {
+          await tapKey(tester, 'code-$k');
+        }
+        await r.run(5);
+        if (i == 5) await r.shot('minigame-code-historie-7');
+      }
+      expect(c.failed, isTrue);
+      await r.run(30);
+      await r.shot('minigame-code-aufloesung');
+      // Auflösung: Level-Uhr und Nebel stehen (Spec 8.8.2).
+      final nebelVorher = g.session.fog.elapsed;
+      await r.run(120);
+      expect(g.session.fog.elapsed, nebelVorher);
+      expect(find.byKey(const ValueKey('code-neu')), findsOneWidget);
+    });
+
+    testWidgets('${d.name}: Karten „eingeholt“ und „geschafft“', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.overlays.add(Overlays.caught);
+      await r.run(20);
+      expect(find.text('Hihi!'), findsOneWidget);
+      await r.shot('karte-eingeholt');
+      g.overlays.remove(Overlays.caught);
+      g.overlays.add(Overlays.won);
+      await r.run(20);
+      expect(find.text('Guten Morgen!'), findsOneWidget);
+      await r.shot('karte-geschafft');
+    });
+
+    testWidgets('${d.name}: Hilfe-Knopf mit 2/1/0 Punkten, Erstattungs-Hinweis', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      for (final vorrat in [2, 1, 0]) {
+        g.hilfen = vorrat;
+        g.overlays.remove(Overlays.puzzle);
+        g.currentPuzzle = createPuzzle(MinigameType.sudoku, 1, Random(1));
+        g.overlays.add(Overlays.puzzle);
+        await r.run(20);
+        await dismissIntro(tester);
+        await r.run(10);
+        expect(
+          find.text(vorrat == 0 ? 'Keine Hilfe mehr' : 'Hilfe'),
+          findsOneWidget,
+        );
+        await r.shot('hilfe-knopf-$vorrat');
+      }
+      g.overlays.remove(Overlays.puzzle);
+      g.currentPuzzle = null;
+      g.hilfeErstattet = true;
+      g.overlays.add(Overlays.won);
+      await r.run(20);
+      expect(find.textContaining('+1 Hilfe zurück!'), findsOneWidget);
+      await r.shot('karte-geschafft-hilfe-zurueck');
+    });
+
+    for (final (name, alter, max, vorraete) in [
+      ('Jano', 5, 4, [(4, 'hilfe-knopf-4von4'), (1, 'hilfe-knopf-1von4')]),
+      ('Mira', 7, 2, [(2, 'hilfe-knopf-2von2')]),
+    ]) {
+      testWidgets('${d.name}: Hilfe-Knopf D16, $name (Alter $alter), max $max', (
+        tester,
+      ) async {
+        final r = _Rig(tester, d)..setUpView();
+        final repo = rig.repoMit([
+          rig.testProfil(name: name, alter: alter, hilfen: max),
+        ]);
+        await r.pumpApp(DreamfallApp(seed: 3, repository: repo));
+        await r.tapText(name);
+        await r.tapText('Weiter träumen');
+        await r.run(25);
+        final g = r.game;
+        expect(g.hilfenMax, max);
+        for (final (vorrat, tag) in vorraete) {
+          g.hilfen = vorrat;
+          g.overlays.remove(Overlays.puzzle);
+          g.currentPuzzle = createPuzzle(MinigameType.sudoku, 1, Random(1));
+          g.overlays.add(Overlays.puzzle);
+          await r.run(20);
+          await dismissIntro(tester);
+          await r.run(10);
+          await r.shot(tag);
+        }
+      });
+    }
+
+    testWidgets('${d.name}: Levelende (Ende-Auswahl, Zwischensequenz)', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      // Grummel trägt in allen 7 Slots ein Item: jede Wahl ersetzt eins.
+      final voll = [for (final sl in ItemSlot.values) itemsImSlot(sl).first];
+      final repo = rig.repoMit([
+        rig.testProfil(
+          name: 'Mira',
+          naechstesLevel: 2,
+          items: ItemBestand(
+            items: [for (final i in voll) i.id],
+            getragen: {for (final i in voll) i.slot: i.id},
+          ),
+        ),
+      ]);
+      await r.pumpApp(DreamfallApp(seed: 3, repository: repo));
+      await r.tapText('Mira');
+      await r.tapText('Weiter träumen');
+      await r.run(25);
+      final g = r.game;
+      g.mutSterneLevel = 2;
+      g.session.status = LevelStatus.won;
+      await r.run(20);
+      expect(find.text('Ein Geschenk!'), findsOneWidget);
+      await r.shot('ende-auswahl');
+
+      await tester.tap(find.byKey(const ValueKey('ende-karte-0')));
+      await r.run(18);
+      await r.shot('ende-flug');
+      await tester.pump(const Duration(milliseconds: 750));
+      await r.run(2);
+      await r.shot('ende-landung');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await r.run(10);
+      await r.shot('ende-animation');
+      await rig.tapKey(tester, 'ende-weiter', nach: 25);
+      expect(find.text('Ein Lächeln!'), findsOneWidget);
+      await r.shot('zwischensequenz');
+      await tester.tap(find.byType(ZwischensequenzScreen));
+      await r.run(10);
+      await r.shot('zwischensequenz-2');
+    });
+
+    testWidgets('${d.name}: Grummel trägt Items, Item-Tafeln', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+
+      Future<void> szene(
+        String name,
+        void Function(Px g, int w, int h, double t) malen,
+      ) async {
+        await r.pumpApp(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: Material(
+              color: const Color(0xFF000000),
+              child: Buehne(
+                kinder: true,
+                builder: (c, m) => [
+                  m.at(
+                    0,
+                    0,
+                    buehneB,
+                    buehneH,
+                    SzenenBild(s: m.s, w: buehneB, h: buehneH, malen: malen),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await r.shot(name);
+      }
+
+      void boden(Px g, int cx, int y, int breite) {
+        g.rect(cx - breite ~/ 2, y, breite, 3, hex('#eef3fc'));
+        g.rect(cx - breite ~/ 2 + 3, y + 3, breite - 6, 2, hex('#dbe4f4'));
+      }
+
+      // Je Stufe: groß (r 24, alle 7 Slots), mittel (r 13) und klein (r 6).
+      void grummelSzene(Px g, int stufe, Map<ItemSlot, String> items) {
+        boden(g, 64, 142, 90);
+        drawGrummelStufe(g, 64, 110, 24, stufe, 1.0, items: items);
+        boden(g, 36, 232, 44);
+        drawGrummelStufe(g, 36, 222, 13, stufe, 1.0, items: items);
+        boden(g, 96, 232, 30);
+        drawGrummelStufe(g, 96, 226, 6, stufe, 1.0, items: items);
+      }
+
+      const satzA = {
+        ItemSlot.kopf: 'krone',
+        ItemSlot.gesicht: 'sonnenbrille',
+        ItemSlot.hals: 'schal',
+        ItemSlot.koerper: 'sternenpulli',
+        ItemSlot.hand: 'luftballon',
+        ItemSlot.fuesse: 'gummistiefel',
+        ItemSlot.daneben: 'kuscheltier',
+      };
+      const satzB = {
+        ItemSlot.kopf: 'partyhut',
+        ItemSlot.gesicht: 'clownsnase',
+        ItemSlot.hals: 'medaille',
+        ItemSlot.koerper: 'rucksack',
+        ItemSlot.hand: 'zauberstab',
+        ItemSlot.fuesse: 'hausschuhe',
+        ItemSlot.daneben: 'seifenblasen',
+      };
+      const satzC = {
+        ItemSlot.kopf: 'eimer',
+        ItemSlot.gesicht: 'taucherbrille',
+        ItemSlot.hals: 'glocke',
+        ItemSlot.koerper: 'feenfluegel',
+        ItemSlot.hand: 'eis',
+        ItemSlot.fuesse: 'flossen',
+        ItemSlot.daneben: 'kakaotasse',
+      };
+      const satzD = {
+        ItemSlot.kopf: 'kochmuetze',
+        ItemSlot.gesicht: 'schnuller',
+        ItemSlot.hals: 'fliege',
+        ItemSlot.koerper: 'schwimmring',
+        ItemSlot.hand: 'gummiente',
+        ItemSlot.fuesse: 'rollschuhe',
+        ItemSlot.daneben: 'drachen',
+      };
+      await szene('items-grummel-s0', (g, w, h, t) => grummelSzene(g, 0, satzA));
+      await szene('items-grummel-s4', (g, w, h, t) => grummelSzene(g, 4, satzB));
+      await szene('items-grummel-s8', (g, w, h, t) => grummelSzene(g, 8, satzC));
+      await szene('items-grummel-s2', (g, w, h, t) => grummelSzene(g, 2, satzD));
+      await szene(
+        'items-grummel-s6',
+        (g, w, h, t) => grummelSzene(g, 6, satzA),
+      );
+
+      // Tafel 1: alle 29 Master (Kachel-/Tragegröße), 4 × 8 Zellen.
+      final alle = [...itemPool, nachtlicht];
+      await szene('items-tafel', (g, w, h, t) {
+        for (var i = 0; i < alle.length; i++) {
+          final x = 2 + (i % 4) * 31, y = 4 + (i ~/ 4) * 32;
+          g.rect(x, y, 30, 30, hex('#b07a48'));
+          g.rect(x + 1, y + 1, 28, 28, hex('#efdcb1'));
+          final b = spritesVon(alle[i]).gross;
+          g.image(b.image, x + (30 - b.width) ~/ 2, y + (30 - b.height) ~/ 2);
+        }
+      });
+
+      // Tafel 2: mittlere Variante (oben) und 3 × 3-Symbol (unten).
+      final mit = [
+        for (final i in alle)
+          if (spritesVon(i).mittel != null) i,
+      ];
+      await szene('items-tafel-klein', (g, w, h, t) {
+        for (var i = 0; i < mit.length; i++) {
+          final x = 2 + (i % 4) * 31, y = 4 + (i ~/ 4) * 32;
+          g.rect(x, y, 30, 30, hex('#b07a48'));
+          g.rect(x + 1, y + 1, 28, 28, hex('#efdcb1'));
+          final b = spritesVon(mit[i]).mittel!;
+          g.image(b.image, x + (30 - b.width) ~/ 2, y + 3);
+          final k = spritesVon(mit[i]).klein;
+          if (k != null) g.image(k.image, x + 13, y + 22);
+        }
+      });
+    });
+
+    testWidgets('${d.name}: Items überall (Schatzkästchen, A2, Level, Zwischensequenz)', (
+      tester,
+    ) async {
+      final r = _Rig(tester, d)..setUpView();
+      Future<void> tapKey(String k) async {
+        await tester.tap(find.byKey(ValueKey(k)), warnIfMissed: false);
+        await r.run(10);
+      }
+
+      // Schatzkästchen leer.
+      await r.pumpApp(
+        DreamfallApp(
+          seed: 3,
+          repository: rig.repoMit([rig.testProfil(name: 'Mira')]),
+        ),
+      );
+      await r.tapText('Mira');
+      await tapKey('mutbuch');
+      await r.shot('mutbuch-leer');
+      await tapKey('mutbuch-schatz');
+      await r.run(10);
+      await r.shot('schatz-leer');
+
+      // Schatzkästchen mit 12 Items, 5 getragen; Mut-Buch-Kasten; A2.
+      final zwoelf = ItemBestand(
+        items: [
+          'krone', 'partyhut', 'sonnenbrille', 'clownsnase', 'schal', 'fliege',
+          'rucksack', 'zauberstab', 'eis', 'gummistiefel', 'kuscheltier',
+          'drachen',
+        ],
+        getragen: {
+          ItemSlot.kopf: 'krone',
+          ItemSlot.gesicht: 'sonnenbrille',
+          ItemSlot.hals: 'schal',
+          ItemSlot.hand: 'zauberstab',
+          ItemSlot.daneben: 'kuscheltier',
+        },
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await r.pumpApp(
+        DreamfallApp(
+          seed: 3,
+          repository: rig.repoMit([
+            rig
+                .testProfil(name: 'Mira', naechstesLevel: 4, items: zwoelf)
+                .copyWith(neuesGezeigt: false),
+          ]),
+        ),
+      );
+      await r.tapText('Mira');
+      await r.run(20);
+      await r.shot('a2-items-neu');
+      await tester.pump(const Duration(seconds: 6));
+      await r.shot('a2-items');
+      await tapKey('mutbuch');
+      await r.shot('mutbuch-kasten');
+      await tapKey('mutbuch-schatz');
+      await tester.pump(const Duration(seconds: 2));
+      await r.shot('schatz-12');
+      await tester.tap(
+        find.byKey(const ValueKey('schatz-zelle-eis')),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await r.shot('schatz-12-eis-an');
+
+      // Level-Szene mit Grummel und Items.
+      await tapKey('schatz-weiter');
+      await r.run(40);
+      await r.shot('level-grummel-items');
+
+      // Zwischensequenz mit Items (Level 2 → „Ein Lächeln!“).
+      await tester.pumpWidget(const SizedBox.shrink());
+      await r.pumpApp(
+        DreamfallApp(
+          seed: 3,
+          repository: rig.repoMit([
+            rig.testProfil(name: 'Mira', naechstesLevel: 2, items: zwoelf),
+          ]),
+        ),
+      );
+      await r.tapText('Mira');
+      await r.tapText('Weiter träumen');
+      await r.run(25);
+      r.game.mutSterneLevel = 3;
+      r.game.session.status = LevelStatus.won;
+      await r.run(20);
+      await tapKey('ende-karte-0');
+      await tester.pump(const Duration(milliseconds: 2600));
+      await r.run(5);
+      await tapKey('ende-weiter');
+      await r.run(20);
+      await r.shot('zwischensequenz-items');
+    });
+
+    // „Nochmal träumen“: Kästchen bleibt, nichts getragen.
+    testWidgets('${d.name}: Schatzkästchen mit allen 29 Items', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+      final alle = ItemBestand(
+        items: [for (final i in itemPool) i.id, nachtlichtId],
+        getragen: const {},
+      );
+      await r.pumpApp(
+        DreamfallApp(
+          seed: 3,
+          repository: rig.repoMit([
+            rig
+                .testProfil(name: 'Mira', naechstesLevel: 3, items: alle)
+                .copyWith(reisen: 1, hoechsteGrummelStufe: 8),
+          ]),
+        ),
+      );
+      await r.tapText('Mira');
+      await tester.tap(find.byKey(const ValueKey('mutbuch')), warnIfMissed: false);
+      await r.run(10);
+      await tester.tap(
+        find.byKey(const ValueKey('mutbuch-schatz')),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await r.shot('schatz-29');
+      await tester.drag(
+        find.byKey(const ValueKey('schatz-raster')),
+        const Offset(0, -150),
+      );
+      await r.run(30);
+      await r.shot('schatz-29-gescrollt');
+    });
+
+    testWidgets('${d.name}: Finale und Abspann', (tester) async {
+      final r = _Rig(tester, d)..setUpView();
+      final repo = rig.repoMit([
+        rig
+            .testProfil(
+              name: 'Mira',
+              naechstesLevel: 16,
+              items: ItemBestand(
+                items: ['krone', 'sonnenbrille', 'schal', 'rucksack', 'eis'],
+                getragen: {
+                  ItemSlot.kopf: 'krone',
+                  ItemSlot.gesicht: 'sonnenbrille',
+                  ItemSlot.hals: 'schal',
+                  ItemSlot.koerper: 'rucksack',
+                  ItemSlot.hand: 'eis',
+                },
+              ),
+            )
+            .copyWith(grummelStufe: 7, hoechsteGrummelStufe: 7),
+      ]);
+      await r.pumpApp(DreamfallApp(seed: 3, repository: repo));
+      await r.tapText('Mira');
+      await r.tapText('Weiter träumen');
+      await r.run(25);
+      final g = r.game;
+      g.mutSterneLevel = 4;
+      g.session.status = LevelStatus.won;
+      await r.run(20);
+      await r.shot('finale-1');
+      await tester.tap(find.byType(FinaleScreen));
+      await r.run(10);
+      await tester.tap(find.byType(FinaleScreen));
+      await r.run(10);
+      await r.shot('finale-nachtlicht');
+      await tester.tap(find.byKey(const ValueKey('finale-nachtlicht')));
+      await r.run(15);
+      await r.shot('finale-traumwaechter');
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byType(FinaleScreen));
+        await r.run(8);
+      }
+      expect(find.text('Guten Morgen!'), findsNothing);
+      await r.run(10);
+      await r.shot('abspann-1');
+      // B4: Jedes Bild bleibt mindestens 3 s stehen (192 Frames à 16 ms).
+      for (var i = 0; i < 3; i++) {
+        await r.run(200);
+        await tester.tap(find.byType(AbspannScreen));
+        await r.run(8);
+      }
+      await r.shot('abspann-grummels-weg');
+      for (var i = 0; i < 2; i++) {
+        await r.run(200);
+        await tester.tap(find.byType(AbspannScreen));
+        await r.run(8);
+      }
+      await r.run(200);
+      await r.shot('abspann-schluss');
+    });
+  }
+
+  testWidgets('Alle Minigame-Erklärungen und Titel passen aufs Pergament', (
+    tester,
+  ) async {
+    final r = _Rig(tester, _devices.first)..setUpView();
+    // B8: alle 8 Typen × 3 Stufen (24 Varianten), nicht nur 10 Stichproben.
+    final variants = [
+      for (final t in MinigameType.values)
+        for (final stufe in [0, 1, 2]) (t, stufe),
+    ];
+    for (final (type, stufe) in variants) {
+      await r.pumpApp(
+        MaterialApp(
+          home: Scaffold(
+            backgroundColor: const Color(0xFF6AB06F),
+            body: minigameViewFor(
+              createPuzzle(type, stufe, Random(2)),
+              scale: 2,
+              onSolved: () {},
+              onFailed: () {},
+            ),
+          ),
+        ),
+      );
+      expect(
+        _zuKleineSollgroessen(tester),
+        isEmpty,
+        reason: '${type.label} Stufe $stufe (Erklärung)',
+      );
+      await dismissIntro(tester);
+      await r.run(5);
+      expect(
+        _zuKleineSollgroessen(tester),
+        isEmpty,
+        reason: '${type.label} Stufe $stufe (Spiel)',
+      );
+      expect(
+        _geschrumpfteTexte(tester),
+        isEmpty,
+        reason: '${type.label} Stufe $stufe: Text zu stark geschrumpft',
+      );
+    }
+  });
+
+  testWidgets('Prüfung selbst: Sollgröße 0,6 fällt auf (R3-04)', (
+    tester,
+  ) async {
+    final r = _Rig(tester, _devices.first)..setUpView();
+    await r.pumpApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Buehne(
+            kinder: true,
+            builder: (context, m) => [
+              m.at(
+                8,
+                40,
+                112,
+                20,
+                buehnenText('zu klein', m.s, size: 0.6, dunkel: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      _zuKleineSollgroessen(tester),
+      isNotEmpty,
+      reason: 'R3-04: die Sollgröße selbst muss absolut geprüft werden',
+    );
+    expect(
+      _geschrumpfteTexte(tester),
+      isEmpty,
+      reason: 'der alte Test hat den Text durchgelassen — er schrumpft nicht',
+    );
+  });
+
+  testWidgets('Grummel-Stufen 0 bis 8 sind unterscheidbar', (tester) async {
+    final r = _Rig(tester, _devices.first)..setUpView();
+    await r.pumpApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Buehne(
+            kinder: true,
+            builder: (context, m) {
+              final s = m.s;
+              const gross = [0, 1, 8];
+              return [
+                m.at(8, 24, 112, 15, Banderole(s: s, text: 'Grummel-Stufen')),
+                m.at(
+                  6,
+                  48,
+                  116,
+                  74,
+                  PixelKarte(
+                    s: s,
+                    w: 116,
+                    h: 74,
+                    child: Stack(
+                      children: [
+                        for (var i = 0; i < gross.length; i++)
+                          Positioned(
+                            left: (6.0 + i * 36) * s,
+                            top: 4 * s,
+                            width: 32 * s,
+                            height: 58 * s,
+                            child: GrummelBild(
+                              s: s,
+                              b: 32,
+                              h: 58,
+                              radius: 13,
+                              stufe: gross[i],
+                            ),
+                          ),
+                        for (var i = 0; i < gross.length; i++)
+                          Positioned(
+                            left: (2.0 + i * 36) * s,
+                            top: 62 * s,
+                            width: 40 * s,
+                            height: 9 * s,
+                            child: buehnenText(
+                              'Stufe ${gross[i]}',
+                              s,
+                              size: 0.8,
+                              dunkel: true,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                m.at(
+                  6,
+                  128,
+                  116,
+                  44,
+                  PixelKarte(
+                    s: s,
+                    w: 116,
+                    h: 44,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          left: 6 * s,
+                          top: 4 * s,
+                          width: 104 * s,
+                          height: 9 * s,
+                          child: buehnenText(
+                            'Mini 0 bis 8',
+                            s,
+                            size: 0.8,
+                            dunkel: true,
+                            alignment: Alignment.centerLeft,
+                          ),
+                        ),
+                        for (var st = 0; st < 9; st++)
+                          Positioned(
+                            left: (5.0 + st * 12) * s,
+                            top: 16 * s,
+                            width: 12 * s,
+                            height: 12 * s,
+                            child: MiniGrummel(s: s, stufe: st, skala: 1.2),
+                          ),
+                        for (var st = 0; st < 9; st++)
+                          Positioned(
+                            left: (5.0 + st * 12) * s,
+                            top: 30 * s,
+                            width: 12 * s,
+                            height: 9 * s,
+                            child: buehnenText(
+                              '$st',
+                              s,
+                              size: 0.8,
+                              dunkel: true,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ];
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Stufe 0'), findsOneWidget);
+    await r.shot('grummel-stufen');
+  });
+}

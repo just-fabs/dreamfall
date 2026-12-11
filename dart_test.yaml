@@ -1,0 +1,4 @@
+tags:
+  # Erzeugt PNGs nach build/screenshots/ (siehe test/screenshots_test.dart).
+  # CI führt sie zusätzlich einzeln aus: flutter test --tags screenshot
+  screenshot:

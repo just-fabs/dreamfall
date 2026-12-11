@@ -1,0 +1,134 @@
+# Läuft nur bei Push auf main und manuell:
+#   gh workflow run ci.yml --repo FabsCGN/dreamfall --ref <branch>
+# Standardprüfung vor dem Merge ist lokal: dreamfall-check <worktree>
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Review R1-17: Screenshot-Tests laufen hier bewusst NICHT mit (eigener Schritt darunter).
+      # Testergebnisse landen als Artefakt, damit sie sich belegen lassen.
+      - name: Test
+        run: |
+          set -o pipefail
+          flutter test --exclude-tags screenshot --reporter expanded 2>&1 | tee test.log
+
+      - name: Screenshots
+        run: |
+          set -o pipefail
+          flutter test --tags screenshot --reporter expanded 2>&1 | tee screenshots.log
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: always()
+        with:
+          name: testberichte
+          path: |
+            test.log
+            screenshots.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Keystore vorbereiten
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "DREAMFALL_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "DREAMFALL_STORE_PASSWORD=$ANDROID_STORE_PASSWORD"
+            echo "DREAMFALL_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+            echo "DREAMFALL_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: APK benennen und Prüfsumme
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/dreamfall-${VERSION}-${SHORT}.apk"
+          cd dist
+          sha256sum "dreamfall-${VERSION}-${SHORT}.apk" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # Review R1-12 / Runde 2: echte Zertifikatsprüfung mit apksigner (liest v2/v3-Signaturen).
+      # Rot bei ungültiger Signatur, Debug-Zertifikat (Debug-Fallback) oder falschem Fingerprint.
+      # Der Fingerprint des Release-Zertifikats ist öffentlich (kein Secret); bei bewusstem
+      # Schlüsselwechsel hier anpassen.
+      - name: Signatur prüfen
+        env:
+          ERWARTETER_SHA256: 9C:E6:12:09:C9:B6:80:DD:3A:BD:83:1B:36:33:96:E3:15:0B:49:63:27:12:0C:B9:D0:4E:E5:18:49:5D:3D:64
+        run: |
+          APK=$(ls dist/*.apk)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
+          python3 tool/pruefe_signatur.py "$APK" "$ERWARTETER_SHA256" --apksigner "$APKSIGNER"
+          sha256sum "$APK"
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: dreamfall-apk
+          retention-days: 30
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+
+      # APK als Release-Asset ablegen (zählt nicht zur Actions-Artefaktquote).
+      # Nur bei Push auf main; Tag = Version + Kurz-SHA, als Vorabversion markiert.
+      - name: APK als Release ablegen (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          TAG="v${VERSION}-${SHORT}"
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Dreamfall ${VERSION} (${SHORT})" \
+            --notes "Automatisch aus CI-Lauf ${GITHUB_RUN_ID}."

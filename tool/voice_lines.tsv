@@ -1,0 +1,212 @@
+id	text	sprechtext	teilt_datei
+mg_rechnen_s0	Zähle die Monde und / die Sterne zusammen. / Tippe auf die Zahl!		
+mg_rechnen_s1	Plus zählt zusammen. / Minus nimmt weg. / Tippe auf die Zahl!		
+mg_rechnen_s2	Rechne die Aufgabe / im Kopf aus. Tippe / auf die Zahl!		
+mg_rechnen_kurz	Rechne und tippe / die Zahl!		
+mg_lichterAus_s0	Tippe einen Stern / an: Er und seine / Nachbarn wechseln. / Alle ins Bett!		
+mg_lichterAus_s1	Tippe einen Stern! / Er und die Sterne / daneben wechseln. / Alle ins Bett!		
+mg_lichterAus_s2	Ganz viele Sterne! / Denk nach, bevor / du tippst. Bring / alle ins Bett!		
+mg_lichterAus_kurz	Bring alle Sterne / ins Bett!		
+mg_wasKommt_s0	Schau dir die Reihe / gut an. Welches / Bild kommt als / Nächstes?		
+mg_wasKommt_s1	Die Reihe hat ein / Muster. Finde es! / Welches Bild kommt / als Nächstes?		
+mg_wasKommt_s2	Knifflig! Finde das / Muster in der Reihe. / Was kommt als / Nächstes?		
+mg_wasKommt_kurz	Was kommt als / Nächstes?		
+mg_spieluhr_s0	Hör gut zu. Schau, / welche Tasten / leuchten. Spiel die / Melodie nach!		
+mg_spieluhr_s1	Die Melodie ist / länger. Hör gut zu / und spiel sie / dann nach!		
+mg_spieluhr_s2	Noch mehr Töne! / Merk dir die / Reihenfolge und / spiel sie nach!		
+mg_spieluhr_kurz	Hör zu und / spiel nach!		
+mg_wortraten_s0	Das Bild verrät das / Wort. Der erste / Buchstabe ist da. / Tippe den Rest!		
+mg_wortraten_s1	Das Bild verrät das / Wort. Falscher / Buchstabe: eine / Kerze geht aus.		
+mg_wortraten_s2	Errate das Wort! / Tippe Buchstaben. / Falsch: eine Kerze / geht aus.		
+mg_wortraten_kurz	Rate das Wort!		
+mg_codeKnacker_s0	Drei Steine sind / versteckt. Schwarz: / alles richtig. Weiß: / nur die Farbe.		
+mg_codeKnacker_s1	Vier Steine sind / versteckt. Schwarz: / alles richtig. Weiß: / nur die Farbe.		
+mg_codeKnacker_s2	Knifflig! Mehr / Farben. Schwarz: / alles richtig. Weiß: / nur die Farbe.		
+mg_codeKnacker_kurz	Knack den Code!		
+mg_sudoku_s0	Jedes Bild darf in / jeder Reihe, Spalte / und Kasten nur / einmal sein.		
+mg_sudoku_s1	Fülle die Lücken. / Jedes Bild nur / einmal pro Reihe, / Spalte und Kasten.		
+mg_sudoku_s2	Sechs Bilder! Jedes / nur einmal pro / Reihe, Spalte und / Kasten.		
+mg_sudoku_kurz	Jedes Bild nur / einmal!		
+mg_logik_s0	Schau die Hinweise: / = wohnt dort, / ≠ wohnt nicht dort. / Tippe das Haus!	Schau die Hinweise. Ein Gleich-Zeichen heißt: wohnt dort. Ein durchgestrichenes: wohnt nicht dort. Tippe das Haus!	
+mg_logik_s1	Schau die Hinweise: / = wohnt dort, / ≠ wohnt nicht dort. / Tippe das Haus!		mg_logik_s0
+mg_logik_s2	Vier Freunde, vier / Häuser! Schau die / Hinweise: = wohnt / dort, ≠ nicht dort.	Vier Freunde, vier Häuser! Schau die Hinweise. Ein Gleich-Zeichen heißt: wohnt dort. Ein durchgestrichenes: wohnt nicht dort.	
+mg_logik_kurz	Wer wohnt wo?		
+profil_titel	Wer träumt? / Tippe auf dein Bild.		
+profil_leer	Hallo! / Ein Erwachsener / richtet das Spiel / für dich ein.		
+sperre_hinweis	Das ist nur für / Erwachsene. Gib das / Gerät deinen Eltern.		
+profil_hub	Schön, dass / du da bist! / Weiter träumen?		
+profil_hub_fertig	Du hast den Traum / geschafft! Willst du / nochmal träumen?		
+buch_titel	Mut-Buch / Hier sammelst du / deine Mut-Sterne.	Mut-Buch. Hier sammelst du deine Mut-Sterne.	
+buch_fertig	Traumwächter! / Du hast alle Level / geschafft.		
+pause_titel	Pause / Ich warte hier / auf dich.	Pause. Ich warte hier auf dich.	
+uebergabe	Hallo! Jetzt bist / du dran. Tippe / auf Los!		
+setup_figur_titel	Wer bist du? / Such dir eine Figur / aus und schreib / deinen Namen.		
+setup_figur_fehlt	Schreib erst deinen / Namen.		
+setup_begleiter_titel	Wer kommt mit? / Such dir einen / Freund aus.		
+setup_begleiter_schnuffi	Schnuffi, der Hund. / Er wedelt gern.		
+setup_begleiter_baeri	Bäri, der Teddy. / Er kuschelt gern.		
+setup_begleiter_robi	Robi, der Roboter. / Er blinkt gern.		
+intro_1a	Gute Nacht, / {K}!	Gute Nacht!	
+intro_1b	{B} kuschelt / sich ganz nah / an dich.	kuschelt sich ganz nah an dich.	
+intro_2	Du schläfst ein und / fällst ganz sanft / in einen Traum ...		
+intro_3	Da! Aus dem Nebel / schauen zwei / Kulleraugen. / Wer ist das?		
+taufe_titel	Dein Schlechte- / Träume-Monsterchen. / Wie heißt es? / Tippe oder wähle.	Dein Schlechte-Träume-Monsterchen. Wie heißt es? Tippe einen Namen oder wähle einen.	
+taufe_fehlt	Gib ihm erst einen / Namen.		
+taufe_fertig	Schöner Name! / Los geht's!		
+level_start	Wisch mit dem / Finger, dann / geht's los!		
+level_nebel	Der Nebel kommt! / Lauf weiter!		
+level_tuer	Die Tür ist offen! / Lauf hindurch!		
+eingeholt_hihi	Hihi!		
+eingeholt	{N} hat dich / eingeholt und / kitzelt dich. Morgen / Nacht schaffst du's!	hat dich eingeholt und kitzelt dich. Morgen Nacht schaffst du's!	
+hilfe_knopf	Erst atmen, / dann hilft dir / dein Freund.		
+hilfe_keine	Keine Hilfe mehr. / Aber du schaffst / das!		
+atem_anleitung	Drück und halte / fest. Atme tief ein.		
+atem_puste	Puste den Nebel weg!		
+atem_zu_kurz	Etwas länger / einatmen!		
+atem_nochmal	Noch einmal: drück / und halte fest.		
+atem_fertig	Super gemacht! / Dein Freund hilft / dir jetzt.		
+atem_pause	Wir atmen kurz / zusammen. Der Nebel / wartet.		
+lob_1	Super gemacht!		
+lob_2	Toll! Das hast du / geschafft!		
+lob_3	Genau richtig!		
+lob_4	Klasse, du bist / schlau!		
+lob_5	Wunderbar!		
+lob_6	Mutig und clever!		
+lob_ohne_hilfe	Ganz ohne Hilfe! / Ein Extra-Stern / für dich!		
+fehler_1	Fast! Probier es / nochmal.		
+fehler_2	Hoppla! Schau noch / einmal genau.		
+fehler_3	Nicht schlimm. / Versuch es nochmal.		
+fehler_4	Das schaffst du!		
+fehler_wort	Neues Wort! / Versuch es nochmal.		
+fehler_code	Neuer Code! / Versuch es nochmal.		
+fehler_nochmal	Noch mal! / Du schaffst das.		
+mg_spieluhr_hoer	Hör gut zu ...		
+mg_spieluhr_du	Jetzt du!		
+ende_titel	{N} ist ganz / klein. Was machst / du mit ihm?	ist ganz klein. Was machst du mit ihm?	
+level_geschafft	Guten Morgen! / Du hast es / geschafft!		
+sterne_0	Die hattest du / schon. Weiter so!		
+sterne_1	Du bekommst einen / Mut-Stern!		
+sterne_2	Du bekommst zwei / Mut-Sterne!		
+sterne_3	Du bekommst drei / Mut-Sterne!		
+sterne_4	Du bekommst vier / Mut-Sterne!		
+sterne_5	Du bekommst fünf / Mut-Sterne!		
+sterne_6	Du bekommst sechs / Mut-Sterne!		
+sterne_gefunden_1	Einen davon hast / du unterwegs / gefunden!		
+sterne_gefunden_2	Zwei davon hast du / unterwegs gefunden!		
+ende_kitzeln	Du kitzelst ihn am / Bauch. Er kichert / und kugelt sich / vor Lachen.		
+ende_partyhut	Du setzt ihm einen / Partyhut auf. Er / dreht sich im Kreis / und strahlt.		
+ende_bett	Du deckst ihn warm / zu. Er gähnt, / kuschelt sich ein / und schläft.		
+ende_kakao	Ihr trinkt warmen / Kakao zusammen. Er / bekommt einen / Schaum-Bart.		
+ende_seifenblasen	Du pustest / Seifenblasen. Er / hüpft ihnen nach / und kichert.		
+ende_luftballon	Du gibst ihm einen / Luftballon. Er / schwebt ein Stück / und winkt dir zu.		
+ende_kuscheln	Du und dein Freund / nehmt ihn in den / Arm. Es wird ganz / warm und weich.		
+ende_tanzen	Die Spieluhr spielt. / Ihr tanzt zu dritt / im Kreis. Er wippt / im Takt mit.		
+ende_schaukel	Du setzt ihn auf / eine Schaukel aus / Wolken. Hoch und / runter, er jauchzt.		
+ende_wiegenlied	Du singst ihm ein / Wiegenlied vor. Er / summt leise mit / und wird müde.		
+elabel_kitzeln	Kitzeln		
+elabel_partyhut	Partyhut		
+elabel_bett	Ins Bett		
+elabel_kakao	Kakao		
+elabel_seifenblasen	Seifenblasen		
+elabel_luftballon	Luftballon		
+elabel_kuscheln	Kuscheln		
+elabel_tanzen	Tanzen		
+elabel_schaukel	Wolkenschaukel		
+elabel_wiegenlied	Wiegenlied		
+grummel_1a	Schau mal! Sein / Schmollmund wird / ganz weich.		
+grummel_1b	Er lächelt dich / ganz lieb an.		
+grummel_2a	Er hat eine / Schleife am Ohr!		
+grummel_2b	Sie steht ihm / richtig gut.		
+grummel_3a	Er hebt sein / Ärmchen ...		
+grummel_3b	Er winkt dir zu. / Hallo!		
+grummel_4a	Oh! Er zittert. / Er hat Angst vor / der Dunkelheit.		
+grummel_4b	Darum macht er / den Nebel. Leuchte / ihm mit deiner / Lampe.		
+grummel_4c	Jetzt zittert er / nicht mehr. Seine / Augen sind weich.		
+grummel_5a	Er geht zu / deinem Freund.		
+grummel_5b	Er nimmt ihn / an die Hand.		
+grummel_6a	Er hat eine / Zipfelmütze / gefunden!		
+grummel_6b	Jetzt ist ihm / schön warm.		
+grummel_7a	Rund um ihn / glitzert es!		
+grummel_7b	Sein Nebel wird / zu Sternenstaub.		
+finale_1	Der Nebel ist weg. / Aber es ist so / dunkel. Er zittert.		
+finale_2	Du hast etwas / für ihn: ein / Nachtlicht!		
+finale_3	Schenk es ihm! / Tippe auf das / Nachtlicht.		
+finale_4	Er macht es an. / Es ist warm und / hell. Er wächst!		
+finale_5	Er ist jetzt ein / Traumwächter! Er / scheucht schlechte / Träume fort.		
+finale_6	Danke, Traumwächter! / Pass gut auf alle / Träume auf.		
+abspann_1	Guten Morgen! / Du bist aufgewacht.		
+abspann_2a	Du warst auf der / Wolkenwiese und im / Spielzimmer.		
+abspann_2b	Du warst unter / Wasser und im / Süßigkeitenwald.		
+abspann_3	Aus dem Monsterchen / wurde ein Freund. / Das hast du mit / Mut geschafft.		
+abspann_4	Heute Nacht passt / er auf dich auf. / Gute Nacht und / schlaf schön!		
+abspann_5	Ende / Danke fürs Träumen!	Ende. Danke fürs Träumen!	
+ton_test	So klingt die Sprache.		
+name_grummel	Grummel	Grummel.	
+name_puschel	Puschel	Puschel.	
+name_brumm	Brumm	Brumm.	
+name_wusel	Wusel	Wusel.	
+name_dein	Dein Monsterchen	Dein Monsterchen.	
+bs_schnuffi	Schnuffi	Schnuffi.	
+bs_baeri	Bäri	Bäri.	
+bs_robi	Robi	Robi.	
+mg_schiebepuzzle_s0	Schiebe die Teile. / Mach das Bild / wieder ganz! / Tippe ein Teil an.		
+mg_schiebepuzzle_s1	Schiebe die Teile / in die Lücke, bis / das Bild wieder / ganz ist.		
+mg_schiebepuzzle_s2	Knifflig! Denk ein / paar Züge voraus / und leg das Bild / wieder ganz.		
+mg_schiebepuzzle_kurz	Leg das Bild / wieder ganz!		
+mg_rohre_s0	Dreh die Rohre mit / Tippen. Der Strom / soll vom Mond ins / Glas fließen.		
+mg_rohre_s1	Tippe ein Rohr: es / dreht sich. Verbinde / Mond und Glas. Nicht / alle Rohre helfen.		
+mg_rohre_s2	Viele Rohre! Finde / den Weg vom Mond / ins Glas. Manche / Rohre sind Umwege.		
+mg_rohre_kurz	Verbinde Mond / und Glas!		
+mg_waage_s0	Die Waage hängt / schief. Zähle die / Punkte: Welches / Gewicht fehlt?		
+mg_waage_s1	Rechne aus: Welches / Gewicht fehlt, damit / die Waage gerade / hängt?		
+mg_waage_s2	Beide Seiten müssen / gleich viel wiegen. / Rechne und tippe das / fehlende Gewicht!		
+mg_waage_kurz	Welches Gewicht / fehlt?		
+mg_memory_s0	Dreh zwei Karten um. / Gleiche Bilder / sind ein Paar. / Finde alle!		
+mg_memory_s1	Merk dir, wo die / Bilder liegen. Finde / alle Paare, ehe die / Zeit um ist.		
+mg_memory_s2	Viele Karten und / ähnliche Bilder. / Schau genau hin und / finde alle Paare!		
+mg_memory_kurz	Finde alle Paare!		
+fehler_waage	Die Waage kippt! / Probier ein anderes / Gewicht.		
+code_aufloesung	Fast geschafft! / Auf zum neuen Code!	Fast geschafft! Auf zum neuen Code!	
+item_titel	{N} ist ganz / klein. Such ihm ein / Geschenk aus!	ist ganz klein. Such ihm ein Geschenk aus!	
+item_kopf	Er setzt es sich / auf den Kopf. / Wie lustig!		
+item_gesicht	Er trägt es im / Gesicht. Wie / lustig!		
+item_hals	Er legt es um / den Hals. Wie / schick!		
+item_koerper	Er zieht es an. / Wie gut es / ihm steht!		
+item_hand	Er hält es / fest in der Hand. / Wie schön!		
+item_fuesse	Er schlüpft hinein. / Jetzt kann er / loslaufen!		
+item_daneben	Das darf mit ihm / kommen. Er freut / sich riesig!		
+item_ersetzt	Das andere Teil / liegt jetzt im / Schatzkästchen.		
+schatz_titel	Hier sind seine / Sachen. Tippe, was / er anziehen soll.	Schatzkästchen. Hier sind seine Sachen. Tippe, was er anziehen soll.	
+schatz_leer	Noch ist es leer. / Nach jedem Level / gibt es ein / Geschenk.		
+items_neu	Grummel hat / Geschenke / bekommen!		
+ilabel_krone	Krone		
+ilabel_partyhut	Partyhut		
+ilabel_kochmuetze	Kochmütze		
+ilabel_eimer	Eimer		
+ilabel_sonnenbrille	Sonnenbrille		
+ilabel_clownsnase	Clownsnase		
+ilabel_taucherbrille	Taucherbrille		
+ilabel_schnuller	Schnuller		
+ilabel_schal	Schal		
+ilabel_fliege	Fliege		
+ilabel_medaille	Medaille		
+ilabel_glocke	Glöckchen		
+ilabel_rucksack	Rucksack		
+ilabel_schwimmring	Schwimmring		
+ilabel_feenfluegel	Feenflügel		
+ilabel_sternenpulli	Sternenpulli		
+ilabel_zauberstab	Zauberstab		
+ilabel_luftballon	Luftballon		
+ilabel_eis	Eis		
+ilabel_gummiente	Gummiente		
+ilabel_gummistiefel	Gummistiefel		
+ilabel_hausschuhe	Hausschuhe		
+ilabel_flossen	Flossen		
+ilabel_rollschuhe	Rollschuhe		
+ilabel_kuscheltier	Kuscheltier		
+ilabel_seifenblasen	Seifenblasen		
+ilabel_drachen	Drachen		
+ilabel_kakaotasse	Kakaotasse		
+hilfe_zurueck	Du hast eine / Hilfe zurück!		
+level_tor_zu	Das Tor ist noch zu. / Der Kristall öffnet / es. Such ihn!	Das Tor ist noch zu. Der Kristall öffnet es. Such ihn!	
+level_tor_auf	Das Tor ist offen! / Lauf nach oben!		
