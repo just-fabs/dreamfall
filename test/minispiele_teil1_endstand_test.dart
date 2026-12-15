@@ -63,14 +63,19 @@ void main() {
       expect(n, greaterThan(1000));
     });
 
-    test('Gegenversuch: spiegel und sternbild werfen „noch nicht gebaut“ '
-        'und stehen deshalb nicht im Topf', () {
+    test('Gegenversuch: Sternbild wirft „noch nicht gebaut“; Spiegelbild hat '
+        'seit Teil 2, Schritt 1 Logik, aber noch keine Oberfläche; beide '
+        'stehen nicht im Topf', () {
       for (final t in _draussen) {
-        expect(
-          () => createPuzzle(t, 0, Random(1)),
-          throwsA(isA<UnimplementedError>()),
-          reason: t.name,
-        );
+        if (t == MinigameType.spiegel) {
+          expect(createPuzzle(t, 0, Random(1)).type, t);
+        } else {
+          expect(
+            () => createPuzzle(t, 0, Random(1)),
+            throwsA(isA<UnimplementedError>()),
+            reason: t.name,
+          );
+        }
         expect(topfMinigames, isNot(contains(t)));
       }
     });
