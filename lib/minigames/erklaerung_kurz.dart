@@ -19,6 +19,10 @@ String minigameKurz(MinigameType type) => switch (type) {
   MinigameType.rohre => 'Verbinde Mond\nund Glas!',
   MinigameType.waage => 'Welches Gewicht\nfehlt?',
   MinigameType.memory => 'Finde alle Paare!',
+  MinigameType.schatten => 'Wer macht den\nSchatten?',
+  MinigameType.spiegel => 'Spiegle das Bild\nim Teich!',
+  MinigameType.sternbild => 'Verbinde die\nSterne!',
+  MinigameType.wasPasstNicht => 'Was passt nicht?',
 };
 
 /// Soll die Kurzversion gezeigt werden?

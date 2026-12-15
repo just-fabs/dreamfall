@@ -419,7 +419,7 @@ void main() {
       ]);
     });
 
-    test('Neues Profil: alle 12 Minigames starten mit dem Rang des Alters', () {
+    test('Neues Profil: alle 16 Minigames starten mit dem Rang des Alters', () {
       final p = Profil.neu(
         slot: 1,
         setup: _setup,
@@ -427,7 +427,7 @@ void main() {
         gruselstufe: Gruselstufe.kuscheltier,
         jetzt: DateTime.utc(2026),
       );
-      expect(p.schwierigkeit.length, 12);
+      expect(p.schwierigkeit.length, 16);
       for (final e in p.schwierigkeit.entries) {
         // Lichter aus: Alter 8 → R0, sonst Alter 8 → R4.
         expect(e.value, e.key == MinigameType.lichterAus ? 0 : 4,
@@ -448,7 +448,7 @@ void main() {
       expect(m[MinigameType.sudoku], 3);
       expect(m[MinigameType.rechnen], 1);
       expect(m[MinigameType.logik], 2);
-      expect(m.length, 12);
+      expect(m.length, 16);
       // Zurück ins Profil und wieder heraus.
       final p = testProfil().copyWith(schwierigkeit: m);
       final t2 = DifficultyTracker(alter: 6, raenge: p.schwierigkeit);

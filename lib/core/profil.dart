@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/hilfe.dart';
@@ -13,9 +15,10 @@ import 'package:dreamfall/pixel/sprites.dart';
 const anzahlLevel = 16;
 
 /// Aktuelle `schemaVersion` der Profildatei (2 = Items, UX-Spec (Vault)
-/// 8.10; 3 = Sternchen-Funde `fundeLevel` und `torHinweise`, 9.7). Ältere
-/// Schemata werden beim Lesen migriert.
-const profilSchemaVersion = 3;
+/// 8.10; 3 = Sternchen-Funde `fundeLevel` und `torHinweise`, 9.7; 4 = 16
+/// Minigame-Einträge, `mischSeed`, `durchlauf`, `neueSpieleAb`, D28
+/// Nachtrag 1/4). Ältere Schemata werden beim Lesen migriert.
+const profilSchemaVersion = 4;
 
 /// Höchstens so viele Sternchen je Level (UX-Spec (Vault) 9.7).
 const maxFundeJeLevel = 2;
@@ -23,6 +26,15 @@ const maxFundeJeLevel = 2;
 /// Version der Hilfen-Regel in der Profildatei (D16): fehlt die Marke, kommt
 /// das Profil aus 1.3.x und wird unter 6 Jahren einmalig auf 4 aufgefüllt.
 const hilfenRegelVersion = 2;
+
+/// Größter Wert von `mischSeed` (2³¹ − 1, D28 Nachtrag 1, Festlegung 6).
+const maxMischSeed = 0x7FFFFFFF;
+
+/// `mischSeed` eines Profils ohne das Feld (Profil von vor Schema 4):
+/// `(angelegtAm in Millisekunden XOR slot × 0x45D9F3B) AND 0x7FFFFFFF`. Aus
+/// gespeicherten Werten abgeleitet, also bei jedem Laden gleich.
+int mischSeedAusAltenDaten(DateTime angelegtAm, int slot) =>
+    (angelegtAm.millisecondsSinceEpoch ^ (slot * 0x45D9F3B)) & maxMischSeed;
 
 /// Höchstens so viele Profile pro Gerät.
 const maxProfile = 4;
@@ -73,7 +85,15 @@ class Profil {
     this.hinweiseGesehen = 0,
     int? hilfen,
     DateTime? zuletztGespieltAm,
-  }) : schwierigkeit = Map.unmodifiable(
+    int? mischSeed,
+    this.durchlauf = 0,
+    int? neueSpieleAb,
+  }) : neueSpieleAb = neueSpieleAb != null &&
+               neueSpieleAb >= 1 &&
+               neueSpieleAb <= anzahlLevel
+           ? neueSpieleAb
+           : null,
+       schwierigkeit = Map.unmodifiable(
          schwierigkeit ?? startSchwierigkeit(alter),
        ),
        geschafft = List.unmodifiable(
@@ -100,7 +120,9 @@ class Profil {
          erklaerungen ?? {for (final t in MinigameType.values) t: 0},
        ),
        hilfen = (hilfen ?? hilfenStartFuer(alter)).clamp(0, hilfenObergrenze),
-       zuletztGespieltAm = zuletztGespieltAm ?? angelegtAm;
+       zuletztGespieltAm = zuletztGespieltAm ?? angelegtAm,
+       mischSeed = (mischSeed ?? mischSeedAusAltenDaten(angelegtAm, slot))
+           .clamp(0, maxMischSeed);
 
   /// Neues Profil aus der Auswahl (nach „Los geht's“). Slot und Zeit
   /// kommen von außen, die Startschwierigkeit aus dem Alter (3.13).
@@ -110,9 +132,12 @@ class Profil {
     required int alter,
     required Gruselstufe gruselstufe,
     required DateTime jetzt,
+    int? mischSeed,
   }) => Profil(
     slot: slot,
     angelegtAm: jetzt,
+    // Neues Profil: zufällig, danach einmal festgelegt (Schema 4).
+    mischSeed: mischSeed ?? Random().nextInt(maxMischSeed + 1),
     name: setup.name.trim(),
     albtraumName: setup.albtraumName.trim(),
     alter: alter,
@@ -132,7 +157,7 @@ class Profil {
   final Begleiter begleiter;
   final Gruselstufe gruselstufe;
 
-  /// Aktueller Rang 0–6 je Minigame (adaptiv, 12 Einträge, UX-Spec (Vault)
+  /// Aktueller Rang 0–6 je Minigame (adaptiv, 16 Einträge, UX-Spec (Vault)
   /// 8.7).
   final Map<MinigameType, int> schwierigkeit;
 
@@ -171,6 +196,20 @@ class Profil {
   final Map<MinigameType, int> erklaerungen;
   final int hinweiseGesehen;
   final DateTime zuletztGespieltAm;
+
+  /// Startwert für „Reihenfolge mischen“ (0 bis 2³¹ − 1), einmal festgelegt
+  /// und nie geändert (auch nicht bei „Nochmal träumen“, Schema 4).
+  final int mischSeed;
+
+  /// Wie oft „Nochmal träumen“ gedrückt wurde (ab 0, Schema 4). Nicht
+  /// [reisen]: das zählt beim Abspann, nicht bei „Nochmal träumen“.
+  final int durchlauf;
+
+  /// Ab diesem Level (1–16) kommen die neuen Spiele zuerst, `null` = leer.
+  /// Wird einmal festgehalten, wenn ein Profil von vor Schema 4 zum ersten
+  /// Mal geladen wird (dann `naechstesLevel`, außer die Reise ist fertig),
+  /// und bei „Nochmal träumen“ geleert. Neue Profile: leer.
+  final int? neueSpieleAb;
 
   /// Schatzkästchen: alle Items, Reihenfolge = Erhalt (8.10).
   List<String> get items => itemBestand.items;
@@ -221,6 +260,9 @@ class Profil {
     int? hinweiseGesehen,
     int? hilfen,
     DateTime? zuletztGespieltAm,
+    int? durchlauf,
+    bool neueSpieleAbLeeren = false,
+    int? neueSpieleAb,
   }) => Profil(
     slot: slot,
     angelegtAm: angelegtAm,
@@ -248,6 +290,11 @@ class Profil {
     hinweiseGesehen: hinweiseGesehen ?? this.hinweiseGesehen,
     hilfen: hilfen ?? this.hilfen,
     zuletztGespieltAm: zuletztGespieltAm ?? this.zuletztGespieltAm,
+    mischSeed: mischSeed,
+    durchlauf: durchlauf ?? this.durchlauf,
+    neueSpieleAb: neueSpieleAbLeeren
+        ? null
+        : neueSpieleAb ?? this.neueSpieleAb,
   );
 
   /// Level [level] (1–16) ist geschafft: Häkchen setzen, Sterne nur
@@ -372,6 +419,8 @@ class Profil {
     naechstesLevel: 1,
     grummelStufe: 0,
     hilfen: hilfenStartFuer(alter),
+    durchlauf: durchlauf + 1,
+    neueSpieleAbLeeren: true,
     itemBestand: itemBestand.nochmalTraeumen(),
     zuletztGespieltAm: jetzt,
   );
@@ -428,6 +477,9 @@ class Profil {
     'erklaerungen': {for (final e in erklaerungen.entries) e.key.name: e.value},
     'hinweiseGesehen': hinweiseGesehen,
     'zuletztGespieltAm': zuletztGespieltAm.toUtc().toIso8601String(),
+    'mischSeed': mischSeed,
+    'durchlauf': durchlauf,
+    'neueSpieleAb': neueSpieleAb,
   };
 
   /// Streng: jeder Verstoß gegen 3.11 wirft eine [FormatException]. Der
@@ -435,8 +487,9 @@ class Profil {
   ///
   /// [schema] ist die `schemaVersion` des Dokuments. Bei 1 werden die Items
   /// deterministisch aus den geschafften Leveln erzeugt (8.10, Migration),
-  /// bei 2 und 3 gelesen und geprüft (3 kennt zusätzlich Funde und
-  /// Tor-Hinweise, bei 2 gelten dafür die Vorgaben).
+  /// bei 2, 3 und 4 gelesen und geprüft (3 kennt zusätzlich Funde und
+  /// Tor-Hinweise, 4 die Felder für „Reihenfolge mischen“; fehlt etwas,
+  /// gelten die Vorgaben).
   factory Profil.fromJson(Object? json, {int schema = profilSchemaVersion}) {
     if (json is! Map) throw const FormatException('Profil ist kein Objekt');
 
@@ -609,6 +662,28 @@ class Profil {
                 ? (json['hilfen'] as int).clamp(0, hilfenMaxFuer(alter))
                 : hilfenStartFuer(alter)),
       zuletztGespieltAm: datum('zuletztGespieltAm'),
+      // Schema 4: fehlt das Feld (Profil von vor dem Update), wird der Wert
+      // aus gespeicherten Werten abgeleitet; Zahlen außerhalb werden begrenzt.
+      mischSeed: json['mischSeed'] is int
+          ? (json['mischSeed'] as int).clamp(0, maxMischSeed)
+          : null,
+      durchlauf: json['durchlauf'] is int
+          ? (json['durchlauf'] as int).clamp(0, 1 << 30)
+          : 0,
+      // Ohne `durchlauf` (Profil von vor dem Update) einmal festhalten: bei
+      // laufender Reise das nächste Level, bei fertiger Reise leer. Der
+      // Aufrufer speichert dann sofort ([profilBrauchtSpeichern]).
+      neueSpieleAb: json['durchlauf'] is int
+          ? (json['neueSpieleAb'] is int ? json['neueSpieleAb'] as int : null)
+          : (abspann && stufeGelesen >= traumwaechterStufe
+                ? null
+                : zahl('naechstesLevel', 1, anzahlLevel)),
     );
   }
+
+  /// Das Roh-Dokument eines Profils kommt von vor Schema 4 (ohne
+  /// `durchlauf`): [Profil.fromJson] hat `mischSeed` und `neueSpieleAb`
+  /// abgeleitet, das Profil muss sofort neu gespeichert werden.
+  static bool brauchtFesthalten(Object? json) =>
+      json is Map && json['durchlauf'] is! int;
 }

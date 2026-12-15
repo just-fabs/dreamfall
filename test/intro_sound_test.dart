@@ -107,7 +107,8 @@ void main() {
             checkedPause = true;
           }
           await solveByTapping(tester, p);
-          expect(s.paused, isFalse);
+          // RN1-03: Ab dem Lösen steht die Uhr, bis das Rätsel schließt.
+          expect(s.paused, isTrue, reason: 'gelöst: Uhr steht');
           await tester.pump(const Duration(milliseconds: 1000));
           continue;
         }

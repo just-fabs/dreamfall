@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math';
 
 import 'package:dreamfall/core/balancing.dart';
+import 'package:dreamfall/core/misch_plan.dart';
 import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/maze/maze.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
@@ -72,20 +73,62 @@ class LevelPlan {
   /// Mehr als so viele Sternchen gibt es in keinem Level.
   static const maxSternchen = 2;
 
-  /// Zwei Minigames pro Level, im Kreis durch [minigamesFuerAlter] (ux-spec
-  /// 8.1.6: „Lichter aus“ nur ab 8 Jahren). Nach höchstens 6 Leveln hat das
-  /// Kind alle für sein Alter gesehen, nie dasselbe Spiel zweimal im Level.
+  /// Zwei Minigames pro Level aus [mischPlan] (ux-spec 10.7): je Reise neu
+  /// gemischt, ein wiederholtes Level zeigt dieselben zwei Spiele, nie
+  /// dasselbe Spiel zweimal im Level, nie ein Spiel aus Level N in N + 1.
+  /// „Lichter aus“ nur ab 8, „Wortraten“ nur ab 7 (der Topf kommt aus
+  /// [minigamesFuerAlter]). Ohne Profil gelten [standardMischSeed], Durchlauf
+  /// 0 und kein `neueSpieleAb`. `neuZuerst` ist fest A (Nachtrag 5).
+  /// Mehr als zwei Rätsel je Level (nur in Tests): ab dem dritten im Kreis.
   static List<MinigameType> typesForLevel(
     int level,
     int count, {
     int alter = _standardAlter,
+    int mischSeed = standardMischSeed,
+    int durchlauf = 0,
+    int? neueSpieleAb,
   }) {
-    final all = minigamesFuerAlter(alter);
+    final topf = minigamesFuerAlter(alter);
+    final paare = mischPlan<MinigameType>(
+      mischSeed: mischSeed,
+      durchlauf: durchlauf,
+      topf: topf,
+      neueSpiele: [
+        for (final t in neueMinigames)
+          if (topf.contains(t)) t,
+      ],
+      neueSpieleAb: neueSpieleAb,
+      neuZuerst: NeuZuerst.a,
+    );
+    final (erstes, zweites) = paare[(level - 1).clamp(0, mischLevel - 1)];
+    return [
+      for (var i = 0; i < count; i++)
+        i == 0
+            ? erstes
+            : i == 1
+            ? zweites
+            : topf[(count * (level - 1) + i) % topf.length],
+    ];
+  }
+
+  /// Der alte feste Kreis (ohne neue Spiele). Nur noch für die Wahl des
+  /// Labyrinths: Wände, Kristalle, Weg und Sternchen sollen sich durch das
+  /// Mischen nicht ändern (Nachtrag 4, Regel 7).
+  static List<MinigameType> _kreisTypes(int level, int count, int alter) {
+    final all = [
+      for (final t in planReihenfolge)
+        if ((t != MinigameType.lichterAus || lichterAusErlaubt(alter)) &&
+            (t != MinigameType.wortraten || wortratenErlaubt(alter)))
+          t,
+    ];
     return [
       for (var i = 0; i < count; i++)
         all[(count * (level - 1) + i) % all.length],
     ];
   }
+
+  /// Mischwert, wenn kein Profil da ist (Tests).
+  static const standardMischSeed = 0x2F6E2B1;
 
   /// Alter, wenn keines bekannt ist (Tests ohne Profil).
   static const _standardAlter = 7;
@@ -147,6 +190,9 @@ class LevelPlan {
     Gruselstufe gruselstufe = Gruselstufe.kuscheltier,
     Balancing balancing = const Balancing(),
     int alter = _standardAlter,
+    int mischSeed = standardMischSeed,
+    int durchlauf = 0,
+    int? neueSpieleAb,
 
     /// Rang je Minigame, mit dem die Aufgabe erzeugt wird (für die
     /// Mindestzeit, bereits mit Level-Bonus). Ohne Angabe: Startrang des
@@ -157,9 +203,21 @@ class LevelPlan {
       level,
       balancing.crystalsPerLevel,
       alter: alter,
+      mischSeed: mischSeed,
+      durchlauf: durchlauf,
+      neueSpieleAb: neueSpieleAb,
     );
     final secs = raetselSekunden(
       types,
+      level: level,
+      balancing: balancing,
+      alter: alter,
+      rangFor: rangFor,
+    );
+    // Das Labyrinth wird mit den Zeiten des alten Kreises gewählt (siehe
+    // [_kreisTypes]); das Zeitlimit rechnet danach mit den echten Rätseln.
+    final labSecs = raetselSekunden(
+      _kreisTypes(level, balancing.crystalsPerLevel, alter),
       level: level,
       balancing: balancing,
       alter: alter,
@@ -179,7 +237,7 @@ class LevelPlan {
     var versuche = 0;
     for (var attempt = 0; attempt < _maxAttempts; attempt++) {
       final variant = seed + attempt * 104729;
-      final c = _build(width, height, variant, balancing, secs);
+      final c = _build(width, height, variant, balancing, labSecs);
       versuche = attempt + 1;
       if (c.ok) brauchbar++;
       if (best == null ||
@@ -204,8 +262,15 @@ class LevelPlan {
       'LevelPlan: kein brauchbarer Kandidat (Level $level, Seed $seed)',
     );
     final chosen = best!;
+    final (minTime, _) = _minimumTime(
+      chosen.maze,
+      chosen.route,
+      chosen.order,
+      secs,
+      balancing,
+    );
     final timeLimit =
-        chosen.minTime *
+        minTime *
         balancing.bufferFor(level) /
         balancing.fogSpeedFor(gruselstufe);
 

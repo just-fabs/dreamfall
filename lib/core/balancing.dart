@@ -66,6 +66,11 @@ class Balancing {
     MinigameType.rohre: [45.0, 60.0, 75.0, 90.0, 105.0, 120.0, 140.0],
     MinigameType.waage: [45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0],
     MinigameType.memory: [40.0, 50.0, 60.0, 75.0, 90.0, 110.0, 130.0],
+    // Minispiele 2 (ux-spec 10.5, Zeitlimits je Rang).
+    MinigameType.schatten: [30.0, 32.0, 36.0, 40.0, 45.0, 50.0, 60.0],
+    MinigameType.spiegel: [25.0, 30.0, 35.0, 45.0, 55.0, 70.0, 85.0],
+    MinigameType.sternbild: [20.0, 25.0, 30.0, 40.0, 50.0, 55.0, 65.0],
+    MinigameType.wasPasstNicht: [30.0, 32.0, 36.0, 40.0, 45.0, 50.0, 60.0],
   };
 
   double puzzleSecondsFor(MinigameType t, int rang) =>

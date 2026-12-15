@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/core/item_bestand.dart';
 import 'package:dreamfall/core/items.dart';
@@ -16,6 +17,9 @@ import 'package:dreamfall/main.dart';
 import 'package:dreamfall/minigames/code_knacker.dart';
 import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
+import 'package:dreamfall/minigames/schatten.dart';
+import 'package:dreamfall/minigames/was_passt_nicht.dart';
+import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/item_sprites.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -113,7 +117,7 @@ double? _stufeVon(Element element) {
 }
 
 /// Alle FittedBox-Texte, die stärker als [_minScale] schrumpfen.
-List<String> _geschrumpfteTexte(WidgetTester tester) {
+List<String> _geschrumpfteTexte(WidgetTester tester, [double minScale = _minScale]) {
   final bad = <String>[];
   void visit(RenderObject o) {
     if (o is RenderFittedBox) {
@@ -123,7 +127,7 @@ List<String> _geschrumpfteTexte(WidgetTester tester) {
           o.size.width / c.size.width,
           o.size.height / c.size.height,
         );
-        if (k < _minScale - 0.002) {
+        if (k < minScale - 0.002) {
           bad.add('${(k * 100).round()} % „${_textOf(c)?.replaceAll('\n', ' / ')}“');
         }
       }
@@ -133,6 +137,31 @@ List<String> _geschrumpfteTexte(WidgetTester tester) {
 
   visit(tester.binding.renderViews.first);
   return bad;
+}
+
+
+/// Pixel-Probe (Minispiele 2, Karte 5/7): rohe RGBA-Bytes des Bildes.
+class _Bild {
+  _Bild(this.w, this.h, this.rgba);
+  final int w;
+  final int h;
+  final Uint8List rgba;
+
+  bool liegtDrin(Rect r) =>
+      r.left >= 0 && r.top >= 0 && r.right <= w && r.bottom <= h;
+
+  /// Anzahl der Pixel genau der Farbe [farbe] (`#rrggbb`) in [r] (Bildpixel).
+  int zaehle(Rect r, String farbe) {
+    final c = int.parse(farbe.substring(1), radix: 16);
+    var n = 0;
+    for (var y = r.top.floor(); y < r.bottom.ceil() && y < h; y++) {
+      for (var x = r.left.floor(); x < r.right.ceil() && x < w; x++) {
+        final i = (y * w + x) * 4;
+        if (((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]) == c) n++;
+      }
+    }
+    return n;
+  }
 }
 
 class _Rig {
@@ -165,7 +194,7 @@ class _Rig {
   }
 
   /// PNG schreiben und danach die Schrumpf-Prüfung.
-  Future<void> shot(String name) async {
+  Future<void> shot(String name, {double minScale = _minScale}) async {
     await tester.runAsync(() async {
       final b =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -181,11 +210,39 @@ class _Rig {
       reason: '${device.name}/$name: Text mit Sollgröße unter Stufe 0,8',
     );
     expect(
-      _geschrumpfteTexte(tester),
+      _geschrumpfteTexte(tester, minScale),
       isEmpty,
       reason:
-          '${device.name}/$name: Text unter ${_minScale * 100} % geschrumpft',
+          '${device.name}/$name: Text unter ${minScale * 100} % geschrumpft',
     );
+  }
+
+  /// Rohes Bild des Wurzel-Rahmens für die Pixel-Probe.
+  Future<_Bild> rgba() async {
+    final b = (await tester.runAsync(() async {
+      final rb =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final img = await rb.toImage(pixelRatio: tester.view.devicePixelRatio);
+      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      return _Bild(img.width, img.height, data!.buffer.asUint8List());
+    }))!;
+    return b;
+  }
+
+  /// Rechteck eines Elements in Bildpixeln.
+  Rect pixelRect(Finder f) {
+    final r = tester.getRect(f);
+    final d = tester.view.devicePixelRatio;
+    return Rect.fromLTRB(r.left * d, r.top * d, r.right * d, r.bottom * d);
+  }
+
+  /// Bühnen-Rechteck (x, y, w, h) in Bildpixeln, aus dem Pergament-Marker.
+  Rect buehnenRect(double x, double y, double w, double h) {
+    final pg = tester.getRect(find.byKey(const ValueKey('pergament')));
+    final s = game.pixelScale.value;
+    final d = tester.view.devicePixelRatio;
+    final ox = pg.left - 6 * s, oy = pg.top - 33 * s;
+    return Rect.fromLTWH((ox + x * s) * d, (oy + y * s) * d, w * s * d, h * s * d);
   }
 
   /// Name muss vollständig ins Eingabefeld passen.
@@ -370,6 +427,12 @@ void main() {
       (MinigameType.waage, 5, 'waage-r5'),
       (MinigameType.memory, 0, 'memory-r0'),
       (MinigameType.memory, 6, 'memory-r6'),
+      // Minispiele 2, Karte 5/7: Schattenbilder R0 (3 Karten), R5 (5 Karten).
+      (MinigameType.schatten, 0, 'schatten-r0'),
+      (MinigameType.schatten, 5, 'schatten-r5'),
+      // Minispiele 2, Karte 7/7: Was passt nicht? R0 (4 Karten), R5 (6 Karten).
+      (MinigameType.wasPasstNicht, 0, 'wasPasstNicht-r0'),
+      (MinigameType.wasPasstNicht, 5, 'wasPasstNicht-r5'),
       // R4e: die alten Spiele mit 48-dp-Tippflächen, leichtester/schwerster Rang.
       (MinigameType.wortraten, 0, 'wortraten-r0'),
       (MinigameType.wortraten, 6, 'wortraten-r6'),
@@ -388,7 +451,12 @@ void main() {
         await r.run(20);
         await dismissIntro(tester);
         await r.run(10);
-        await r.shot('minigame-$tag');
+        // Die Banderole „Was passt nicht?“ darf bis 75 % schrumpfen (D28
+        // Nachtrag 4, Regel 6, Hinweis 8), alle anderen bis 80 %.
+        await r.shot(
+          'minigame-$tag',
+          minScale: type == MinigameType.wasPasstNicht ? 0.75 : _minScale,
+        );
         if (type == MinigameType.memory) {
           final m = g.currentPuzzle! as MemoryPuzzle;
           final a = m.matched.indexOf(false);
@@ -403,6 +471,409 @@ void main() {
         }
       });
     }
+
+
+    // Minispiele 2, Karte 5/7: Schattenbilder. Jede Aufnahme nennt ihren
+    // Zeitpunkt und prüft per Pixel-Probe, dass das Element im Bild liegt.
+    Future<_Rig> schattenStart(
+      WidgetTester tester,
+      int rang,
+      int seed, {
+      bool los = true,
+      SchattenPuzzle? puzzle,
+    }) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.currentPuzzle = puzzle ?? SchattenPuzzle.generate(rang, Random(seed));
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      if (los) {
+        await dismissIntro(tester);
+        await r.run(10);
+      }
+      return r;
+    }
+
+    Future<void> schattenLoese(_Rig r, SchattenPuzzle p) async {
+      for (final i in p.aufgabe.richtigeKarten) {
+        await tapKey(r.tester, 'schatten-karte-$i');
+      }
+    }
+
+    void probeKartenImBild(_Rig r, _Bild b, SchattenPuzzle p) {
+      for (var i = 0; i < p.aufgabe.karten.length; i++) {
+        final k = r.pixelRect(find.byKey(ValueKey('schatten-karte-$i')));
+        expect(b.liegtDrin(k), isTrue, reason: 'Karte $i im Bild');
+        // Kartenrand (Tinte #5b3b20) oder weggelegt/gedrückt-Rand sichtbar.
+        expect(b.zaehle(k, '#5b3b20'), greaterThan(0), reason: 'Karte $i Rand');
+      }
+    }
+
+    testWidgets('${d.name}: ms2-schatten-r0 (500 ms nach „Los!“, Aufgabe 1)', (
+      tester,
+    ) async {
+      final r = await schattenStart(tester, 0, 1);
+      final p = r.game.currentPuzzle! as SchattenPuzzle;
+      await r.shot('ms2-schatten-r0');
+      final b = await r.rgba();
+      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      expect(b.liegtDrin(bild), isTrue);
+      expect(b.zaehle(bild, '#4a3f38'), greaterThan(bild.width * bild.height ~/ 5),
+          reason: 'Schatten in Schattenfarbe im Bild');
+      expect(p.aufgabe.karten.length, 3);
+      probeKartenImBild(r, b, p);
+      final wand = r.pixelRect(find.byKey(const ValueKey('schatten-wand')));
+      expect(b.zaehle(wand, '#d9c08e'), greaterThan(0), reason: 'Wand');
+      expect(b.zaehle(r.buehnenRect(19, 108, 8, 18), '#fff6ea'), greaterThan(0),
+          reason: 'Nachtlicht (Kerzenwachs) im Bild');
+    });
+
+    testWidgets('${d.name}: ms2-schatten-r3 (5 Karten, 500 ms nach „Los!“)', (
+      tester,
+    ) async {
+      final r = await schattenStart(tester, 3, 2);
+      final p = r.game.currentPuzzle! as SchattenPuzzle;
+      expect(p.aufgabe.karten.length, 5);
+      await r.shot('ms2-schatten-r3');
+      final b = await r.rgba();
+      probeKartenImBild(r, b, p);
+      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      expect(b.liegtDrin(bild), isTrue);
+      expect(b.zaehle(bild, '#4a3f38'), greaterThan(0));
+    });
+
+    testWidgets('${d.name}: ms2-schatten-r5 (R5, Aufgabe 2, eine Karte '
+        'weggelegt, 500 ms nach dem Tipp)', (tester) async {
+      final r = await schattenStart(tester, 5, 3);
+      final p = r.game.currentPuzzle! as SchattenPuzzle;
+      await schattenLoese(r, p);
+      await r.run(60); // > 800 ms: Aufgabe 2
+      expect(p.aufgabeNr, 1);
+      var f = 0;
+      while (p.aufgabe.istRichtig(f)) {
+        f++;
+      }
+      await tapKey(tester, 'schatten-karte-$f');
+      await r.run(30); // 480 ms nach dem Tipp, Wackeln vorbei
+      expect(p.karte(f), SchattenKarte.weggelegt);
+      await r.shot('ms2-schatten-r5');
+      final b = await r.rgba();
+      probeKartenImBild(r, b, p);
+      final k = r.pixelRect(find.byKey(ValueKey('schatten-karte-$f')));
+      expect(b.zaehle(k, '#d8cfc4'), greaterThan(100), reason: 'graue Fläche');
+      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      expect(b.liegtDrin(bild), isTrue);
+      expect(b.zaehle(bild, '#4a3f38'), greaterThan(0));
+      // Fortschritt: ein Quadrat gold (x 54–58, y 57–61).
+      expect(b.zaehle(r.buehnenRect(54, 57, 5, 5), '#ffd25e'), greaterThan(0));
+    });
+
+    testWidgets('${d.name}: ms2-schatten-geloest (R0, 3. Aufgabe, 600 ms nach '
+        'dem Tipp: Bild fertig, Wölkchen, Goldrahmen)', (tester) async {
+      final r = await schattenStart(tester, 0, 4);
+      final p = r.game.currentPuzzle! as SchattenPuzzle;
+      for (var a = 0; a < 2; a++) {
+        await schattenLoese(r, p);
+        await r.run(60);
+      }
+      expect(p.aufgabeNr, 2);
+      await schattenLoese(r, p);
+      await r.run(36); // 576 ms nach dem Tipp
+      expect(p.solved, isTrue);
+      expect(find.byKey(const ValueKey('schatten-wolke')), findsOneWidget);
+      await r.shot('ms2-schatten-geloest');
+      final b = await r.rgba();
+      final wolke = r.pixelRect(find.byKey(const ValueKey('schatten-wolke')));
+      expect(b.liegtDrin(wolke), isTrue);
+      expect(b.zaehle(wolke, '#fff6df'), greaterThan(wolke.width * 4));
+      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      expect(b.liegtDrin(bild), isTrue);
+      expect(b.zaehle(bild, '#4a3f38'), 0, reason: 'Schatten ganz zum Bild');
+      final i = p.aufgabe.richtigeKarten.single;
+      final k = r.pixelRect(find.byKey(ValueKey('schatten-karte-$i')));
+      expect(b.zaehle(k.inflate(2 * r.game.pixelScale.value * 3), '#ffd25e'),
+          greaterThan(0), reason: 'Goldrahmen');
+      probeKartenImBild(r, b, p);
+    });
+
+    testWidgets('${d.name}: ms2-schatten-r6-halb (R6, zwei Dinge, erste '
+        'Karte richtig, 600 ms danach)', (tester) async {
+      SchattenPuzzle? doppel;
+      for (var seed = 0; seed < 500 && doppel == null; seed++) {
+        final c = SchattenPuzzle.generate(6, Random(seed));
+        if (c.aufgaben[0].doppel) doppel = c;
+      }
+      final r = await schattenStart(tester, 6, 0, puzzle: doppel);
+      final p = doppel!;
+      final i = p.aufgabe.richtigeKarten.first;
+      await tapKey(tester, 'schatten-karte-$i');
+      await r.run(36);
+      expect(p.aufgabeGeloest, isFalse);
+      await r.shot('ms2-schatten-r6-halb');
+      final b = await r.rgba();
+      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      expect(b.liegtDrin(bild), isTrue);
+      expect(b.zaehle(bild, '#4a3f38'), greaterThan(0), reason: 'zweiter Teil');
+      final z = p.aufgabe.ziele.indexOf(p.aufgabe.karten[i]);
+      final farbe = SchattenRaster.von(p.aufgabe.ziele[z], p.aufgabe.lage);
+      final cs = <String>{
+        for (var y = 0; y < farbe.hoehe; y++)
+          for (var x = 0; x < farbe.breite; x++)
+            if (farbe.farbe(x, y) != null)
+              '#${(farbe.farbe(x, y)!.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+      };
+      var farbig = 0;
+      for (final c in cs) {
+        farbig += b.zaehle(bild, c);
+      }
+      expect(farbig, greaterThan(0), reason: 'erster Teil farbig');
+      probeKartenImBild(r, b, p);
+    });
+
+    testWidgets('${d.name}: ms2-schatten-erklaerung (300 ms nach dem Öffnen, '
+        'Schatten-Phase)', (tester) async {
+      final r = await schattenStart(tester, 0, 5, los: false);
+      await r.run(10);
+      expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
+      await r.shot('ms2-schatten-erklaerung');
+      final b = await r.rgba();
+      final bildRect = r.buehnenRect(30, 60, 32, 32);
+      expect(b.liegtDrin(bildRect), isTrue);
+      expect(b.zaehle(bildRect, '#4a3f38'), greaterThan(50),
+          reason: 'Teddy-Schatten 2-fach im Erklärbild');
+      final teddy = r.buehnenRect(80, 68, 16, 16);
+      expect(b.liegtDrin(teddy), isTrue);
+      expect(b.zaehle(teddy, '#c8864e'), greaterThan(20),
+          reason: 'farbiger Teddy 1-fach');
+    });
+
+    // Minispiele 2, Karte 7/7: Was passt nicht?. Jede Aufnahme nennt ihren
+    // Zeitpunkt und prüft per Pixel-Probe, dass das Element im Bild liegt.
+    Future<_Rig> passtStart(
+      WidgetTester tester,
+      WasPasstNichtPuzzle p, {
+      bool los = true,
+    }) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.currentPuzzle = p;
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      if (los) {
+        await dismissIntro(tester);
+        await r.run(10);
+      }
+      return r;
+    }
+
+    Set<String> farbenVon(WpnBild b) => {
+      for (final c in b.sprite.pal.values)
+        '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+    };
+
+    /// Jede Karte liegt im Bild und zeigt ihren Rand; jedes Bild liegt im
+    /// Bild, in seiner Karte und hat Pixel seiner Farben (außer weggelegt:
+    /// dort blass, nur im Rechteck der Karte geprüft).
+    void probeWpnImBild(_Rig r, _Bild b, WasPasstNichtPuzzle p) {
+      for (var i = 0; i < p.aufgabe.karten.length; i++) {
+        final k = r.pixelRect(find.byKey(ValueKey('passt-karte-$i')));
+        expect(b.liegtDrin(k), isTrue, reason: 'Karte $i im Bild');
+        expect(b.zaehle(k, '#5b3b20'), greaterThan(0), reason: 'Karte $i Rand');
+        final karte = p.aufgabe.karten[i];
+        final weg = p.karte(i) == WpnKartenZustand.weggelegt;
+        for (var j = 0; j < karte.anzahl; j++) {
+          final bild = r.pixelRect(find.byKey(ValueKey('passt-bild-$i-$j')));
+          expect(b.liegtDrin(bild), isTrue, reason: 'Bild $i-$j im Bild');
+          expect(
+            k.inflate(0.5).contains(bild.topLeft) &&
+                k.inflate(0.5).contains(bild.bottomRight),
+            isTrue,
+            reason: 'Bild $i-$j ganz in Karte $i',
+          );
+          if (!weg) {
+            var n = 0;
+            for (final c in farbenVon(karte.bild)) {
+              n += b.zaehle(bild, c);
+            }
+            expect(n, greaterThan(0), reason: 'Bild $i-$j hat Pixel');
+          }
+        }
+      }
+    }
+
+    /// Verkleinerung der Banderole mit der echten Schrift (Messwert).
+    double banderole(WidgetTester tester) {
+      double? k;
+      void visit(RenderObject o) {
+        if (o is RenderFittedBox) {
+          final c = o.child;
+          if (c != null &&
+              c.hasSize &&
+              _textOf(c) == 'Was passt nicht?') {
+            k = min(
+              o.size.width / c.size.width,
+              o.size.height / c.size.height,
+            );
+          }
+        }
+        o.visitChildren(visit);
+      }
+
+      visit(tester.binding.renderViews.first);
+      expect(k, isNotNull, reason: 'Banderole gefunden');
+      return k!;
+    }
+
+    testWidgets('${d.name}: ms2-passtnicht-r0 (500 ms nach „Los!“, R0, 4 '
+        'Karten)', (tester) async {
+      final p = WasPasstNichtPuzzle.generate(0, Random(1));
+      final r = await passtStart(tester, p);
+      expect(p.aufgabe.karten.length, 4);
+      final k = banderole(tester);
+      // ignore: avoid_print
+      print('MESSWERT ${d.name}: Banderole „Was passt nicht?“ mit der echten '
+          'Schrift: Faktor ${k.toStringAsFixed(3)} (über 1 = passt ohne '
+          'Verkleinerung)');
+      expect(k, greaterThanOrEqualTo(0.75));
+      await r.shot('ms2-passtnicht-r0', minScale: 0.75);
+      final b = await r.rgba();
+      probeWpnImBild(r, b, p);
+      final fort = r.buehnenRect(54, 57, 19, 5);
+      expect(b.liegtDrin(fort), isTrue);
+      expect(b.zaehle(fort, '#2b1c12'), greaterThan(0),
+          reason: 'Fortschritt: Rand des laufenden Quadrats');
+    });
+
+    testWidgets('${d.name}: ms2-passtnicht-r2 (500 ms nach „Los!“, R2, 5 '
+        'Karten)', (tester) async {
+      final p = WasPasstNichtPuzzle.generate(2, Random(2));
+      final r = await passtStart(tester, p);
+      expect(p.aufgabe.karten.length, 5);
+      await r.shot('ms2-passtnicht-r2', minScale: 0.75);
+      final b = await r.rgba();
+      probeWpnImBild(r, b, p);
+      final letzte = r.pixelRect(find.byKey(const ValueKey('passt-karte-4')));
+      final erste = r.pixelRect(find.byKey(const ValueKey('passt-karte-0')));
+      expect(letzte.center.dx, closeTo(b.w / 2, 40),
+          reason: 'die fünfte Karte liegt mittig');
+      expect(letzte.top, greaterThan(erste.top));
+    });
+
+    testWidgets('${d.name}: ms2-passtnicht-r5 (R5, 6 Karten mit Ablenkung, '
+        'Aufgabe 1, 500 ms nach „Los!“)', (tester) async {
+      WasPasstNichtPuzzle? p;
+      for (var seed = 0; seed < 200 && p == null; seed++) {
+        final c = WasPasstNichtPuzzle.generate(5, Random(seed));
+        if (c.aufgabe.ablenkung.isNotEmpty) p = c;
+      }
+      final r = await passtStart(tester, p!);
+      expect(p.aufgabe.karten.length, 6);
+      expect(p.aufgabe.ablenkung, isNotEmpty);
+      await r.shot('ms2-passtnicht-r5', minScale: 0.75);
+      final b = await r.rgba();
+      probeWpnImBild(r, b, p);
+      final unten = r.pixelRect(find.byKey(const ValueKey('passt-karte-5')));
+      expect(b.liegtDrin(unten), isTrue);
+      // Untere Kante der letzten Karte (y 208) über der Trennlinie (y 216).
+      final trenn = r.buehnenRect(12, 216, 104, 1);
+      expect(unten.bottom, lessThan(trenn.top));
+    });
+
+    testWidgets('${d.name}: ms2-passtnicht-anzahl (R2, Karte mit 3 Bildern im '
+        'Dreieck, 500 ms nach „Los!“)', (tester) async {
+      WasPasstNichtPuzzle? p;
+      for (var seed = 0; seed < 500 && p == null; seed++) {
+        final c = WasPasstNichtPuzzle.generate(2, Random(seed));
+        if (c.aufgabe.ziel == WpnMerkmal.anzahl &&
+            c.aufgabe.karten.any((k) => k.anzahl == 3)) {
+          p = c;
+        }
+      }
+      final r = await passtStart(tester, p!);
+      final i = p.aufgabe.karten.indexWhere((k) => k.anzahl == 3);
+      await r.shot('ms2-passtnicht-anzahl', minScale: 0.75);
+      final b = await r.rgba();
+      probeWpnImBild(r, b, p);
+      final karte = r.pixelRect(find.byKey(ValueKey('passt-karte-$i')));
+      final bilder = [
+        for (var j = 0; j < 3; j++)
+          r.pixelRect(find.byKey(ValueKey('passt-bild-$i-$j'))),
+      ];
+      // Dreieck: eins oben mittig, zwei darunter nebeneinander.
+      expect(bilder[0].bottom, lessThanOrEqualTo(bilder[1].top));
+      expect(bilder[1].right, lessThanOrEqualTo(bilder[2].left));
+      expect(bilder[1].top, bilder[2].top);
+      for (final x in bilder) {
+        expect(karte.contains(x.topLeft) && karte.contains(x.bottomRight), isTrue);
+      }
+    });
+
+    testWidgets('${d.name}: ms2-passtnicht-richtig (R2, richtige Karte, '
+        '576 ms nach dem Tipp: Goldrahmen und Häkchen)', (tester) async {
+      final p = WasPasstNichtPuzzle.generate(2, Random(2));
+      final r = await passtStart(tester, p);
+      final i = p.aufgabe.zielIndex;
+      await tapKey(tester, 'passt-karte-$i');
+      await r.run(36); // 576 ms nach dem Tipp (Nicken vorbei, < 800 ms)
+      expect(p.aufgabeGeloest, isTrue);
+      expect(p.aufgabeNr, 0);
+      await r.shot('ms2-passtnicht-richtig', minScale: 0.75);
+      final b = await r.rgba();
+      probeWpnImBild(r, b, p);
+      final k = r.pixelRect(find.byKey(ValueKey('passt-karte-$i')));
+      final sc = r.game.pixelScale.value * 3; // Bildpixel je Bühnenpixel
+      final rahmen = k.inflate(2 * sc);
+      expect(b.liegtDrin(rahmen), isTrue);
+      // Goldrahmen 2 px außen: Streifen oben, unten, links, rechts fast ganz
+      // gold.
+      for (final streifen in [
+        Rect.fromLTRB(k.left - 2 * sc, k.top - 2 * sc, k.right + 2 * sc, k.top),
+        Rect.fromLTRB(k.left - 2 * sc, k.bottom, k.right + 2 * sc, k.bottom + 2 * sc),
+        Rect.fromLTRB(k.left - 2 * sc, k.top, k.left, k.bottom),
+        Rect.fromLTRB(k.right, k.top, k.right + 2 * sc, k.bottom),
+      ]) {
+        expect(
+          b.zaehle(streifen, '#ffd25e'),
+          greaterThan(streifen.width * streifen.height * 0.9),
+          reason: 'Goldrahmen-Streifen $streifen',
+        );
+      }
+      // Häkchen-Ecke oben rechts: Tinte-Quadrat 9 × 8 mit goldenem Häkchen.
+      final haken = Rect.fromLTWH(k.right - 9 * sc, k.top, 9 * sc, 8 * sc);
+      expect(b.zaehle(haken, '#2b1c12'), greaterThan(haken.width * haken.height * 0.4),
+          reason: 'Häkchen-Feld');
+      expect(b.zaehle(haken, '#ffd25e'), greaterThan(0), reason: 'Häkchen');
+      for (var j = 0; j < p.aufgabe.karten.length; j++) {
+        if (j == i) continue;
+        final o = r.pixelRect(find.byKey(ValueKey('passt-karte-$j')));
+        final zone = o.inflate(2 * r.game.pixelScale.value * 3);
+        expect(b.zaehle(zone.deflate(zone.width * 0.1), '#ffd25e'), 0,
+            reason: 'nur die richtige Karte ist gold (Karte $j)');
+      }
+    });
+
+    testWidgets('${d.name}: ms2-passtnicht-erklaerung (300 ms nach dem '
+        'Öffnen, Ball unten)', (tester) async {
+      final p = WasPasstNichtPuzzle.generate(0, Random(5));
+      final r = await passtStart(tester, p, los: false);
+      await r.run(10);
+      expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
+      await r.shot('ms2-passtnicht-erklaerung', minScale: 0.75);
+      final b = await r.rgba();
+      for (final x in const [22.0, 44.0, 66.0]) {
+        final sheep = r.buehnenRect(x, 68, 16, 10);
+        expect(b.liegtDrin(sheep), isTrue);
+        expect(b.zaehle(sheep, '#ffffff'), greaterThan(10),
+            reason: 'Schaf bei x ${x.toInt()}');
+      }
+      final ball = r.buehnenRect(92, 68, 10, 10);
+      expect(b.liegtDrin(ball), isTrue);
+      expect(b.zaehle(ball, '#ef6a5f'), greaterThan(20), reason: 'Ball');
+    });
 
     // Code-Knacker mit 10 Versuchen (R4: 4 Steine, 6 Farben) und Auflösung.
     testWidgets('${d.name}: Code-Knacker Historie und Auflösung', (
@@ -879,7 +1350,7 @@ void main() {
     final r = _Rig(tester, _devices.first)..setUpView();
     // B8: alle 8 Typen × 3 Stufen (24 Varianten), nicht nur 10 Stichproben.
     final variants = [
-      for (final t in MinigameType.values)
+      for (final t in topfMinigames)
         for (final stufe in [0, 1, 2]) (t, stufe),
     ];
     for (final (type, stufe) in variants) {

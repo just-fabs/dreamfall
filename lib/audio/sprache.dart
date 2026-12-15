@@ -458,6 +458,10 @@ abstract final class Sprache {
       MinigameType.rohre => 'rohre',
       MinigameType.waage => 'waage',
       MinigameType.memory => 'memory',
+      MinigameType.schatten => 'schatten',
+      MinigameType.spiegel => 'spiegel',
+      MinigameType.sternbild => 'sternbild',
+      MinigameType.wasPasstNicht => 'wasPasstNicht',
     };
     if (kurz) return 'mg_${name}_kurz';
     // Logikrätsel: Stufe 1 teilt sich den Clip mit Stufe 0 (voiceFileAlias).

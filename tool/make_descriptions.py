@@ -31,6 +31,10 @@ TYPEN = {
     "rohre": "rohre",
     "waage": "waage",
     "memory": "memory",
+    "schatten": "schatten",
+    "spiegel": "spiegel",
+    "sternbild": "sternbild",
+    "wasPasstNicht": "wasPasstNicht",
 }
 
 MAX_ZEICHEN = 20

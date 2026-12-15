@@ -5,11 +5,13 @@ import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
+import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
 import 'package:dreamfall/minigames/was_kommt.dart';
+import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/minigames/wortraten.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +108,28 @@ Future<void> solveByTapping(WidgetTester tester, Puzzle p) async {
           'waage-${w.current.options.indexOf(w.current.fehlt)}',
         );
       }
+    case SchattenPuzzle s:
+      // Richtige Karten tippen; nach jeder Aufgabe läuft das Spiel nach
+      // 800 ms weiter. Nach der letzten steht die Lösung (Bild, bei den
+      // ersten drei Rätseln auch das Wölkchen) kurz da, dann „Geschafft!“.
+      for (var n = 0; !s.solved; n++) {
+        expect(n, lessThan(3), reason: 'Schattenbilder löst sich nicht');
+        for (final i in s.aufgabe.richtigeKarten) {
+          await tapKey(tester, 'schatten-karte-$i');
+        }
+        if (!s.solved) await tester.pump(const Duration(milliseconds: 850));
+      }
+      await schattenBisGeschafft(tester);
+    case WasPasstNichtPuzzle w:
+      // Die richtige Karte tippen; nach jeder Aufgabe läuft das Spiel nach
+      // 800 ms weiter. Nach der letzten steht die Lösung 0,8 s, dann
+      // „Geschafft!“.
+      for (var n = 0; !w.solved; n++) {
+        expect(n, lessThan(3), reason: 'Was passt nicht? löst sich nicht');
+        await tapKey(tester, 'passt-karte-${w.aufgabe.zielIndex}');
+        if (!w.solved) await tester.pump(const Duration(milliseconds: 850));
+      }
+      await schattenBisGeschafft(tester);
     case MemoryPuzzle m:
       for (var n = 0; !m.solved; n++) {
         expect(n, lessThan(40), reason: 'Memory löst sich nicht');
@@ -117,5 +141,13 @@ Future<void> solveByTapping(WidgetTester tester, Puzzle p) async {
         await tapKey(tester, 'memory-$a');
         await tapKey(tester, 'memory-$b');
       }
+  }
+}
+
+/// Wartet in 50-ms-Schritten (höchstens 3 s), bis „Geschafft!“ steht: bei
+/// Schattenbilder zeigt das Spiel erst die Lösung (ux-spec 10.1).
+Future<void> schattenBisGeschafft(WidgetTester tester) async {
+  for (var n = 0; n < 60 && find.text('Geschafft!').evaluate().isEmpty; n++) {
+    await tester.pump(const Duration(milliseconds: 50));
   }
 }

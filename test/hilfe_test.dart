@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/audio/sprache.dart';
 import 'package:dreamfall/audio/voice_lines.dart';
@@ -330,7 +331,7 @@ void main() {
   // -------------------------------------- Hilfe über die Oberfläche (je Typ)
 
   group('Hilfe löst das Rätsel (Oberfläche)', () {
-    for (final type in MinigameType.values) {
+    for (final type in topfMinigames) {
       for (final rang in [0, 3, 6]) {
         testWidgets('${type.label} R$rang: Atmen, Begleiter, gelöst', (
           tester,
@@ -373,7 +374,11 @@ void main() {
           expect(p.mitHilfe, isTrue);
           expect(p.failed, isFalse);
           expect(genutzt, 1, reason: 'genau eine Hilfe verbraucht');
-          await tester.pump(const Duration(seconds: 2));
+          // Schattenbilder zeigt die Lösung erst 1 bis 2 s (Spec 10.1) und
+          // meldet danach „Geschafft!“, darum bis zu 5 s warten.
+          for (var n = 0; n < 50 && !geloest; n++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           expect(geloest, isTrue, reason: 'normaler gelöst-Weg');
           expect(tester.takeException(), isNull);
         });

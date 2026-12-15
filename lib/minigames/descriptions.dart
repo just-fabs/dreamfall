@@ -77,4 +77,28 @@ String minigameIntro(MinigameType type, int stufe) => switch (type) {
       2 => 'Viele Karten und\nähnliche Bilder.\nSchau genau hin und\nfinde alle Paare!',
       _ => 'Viele Karten und\nähnliche Bilder.\nSchau genau hin und\nfinde alle Paare!',
     },
+  MinigameType.schatten => switch (stufe) {
+      0 => 'Wer macht den\nSchatten? Tippe\nauf das Bild!',
+      1 => 'Ein Schatten an der\nWand! Wer macht\nihn? Tippe das\nBild an.',
+      2 => 'Der Schatten kann\ngedreht sein, oder\nzwei Dinge machen\nihn. Schau genau!',
+      _ => 'Der Schatten kann\ngedreht sein, oder\nzwei Dinge machen\nihn. Schau genau!',
+    },
+  MinigameType.spiegel => switch (stufe) {
+      0 => 'Der Teich spiegelt\ndas Bild. Tippe die\nFelder im Wasser!',
+      1 => 'Oben ist das Bild,\nunten der Teich.\nMach das Spiegel-\nbild im Wasser!',
+      2 => 'Spiegle das Bild!\nNoch mal tippen:\nAus dem Stern wird\nein Mond.',
+      _ => 'Spiegle das Bild!\nNoch mal tippen:\nAus dem Stern wird\nein Mond.',
+    },
+  MinigameType.sternbild => switch (stufe) {
+      0 => 'Tippe die Sterne:\nerst einen Punkt,\ndann zwei, dann\ndrei …',
+      1 => 'Tippe die Sterne\nvon 1 an der Reihe\nnach. Dann siehst\ndu ein Bild!',
+      2 => 'Welche Zahl kommt\nals Nächstes? Mal\nin Zweier-Schritten,\nmal rückwärts!',
+      _ => 'Welche Zahl kommt\nals Nächstes? Mal\nin Zweier-Schritten,\nmal rückwärts!',
+    },
+  MinigameType.wasPasstNicht => switch (stufe) {
+      0 => 'Ein Bild passt\nnicht dazu. Tippe\nes an!',
+      1 => 'Schau genau: Ein\nBild ist anders.\nTippe es an!',
+      2 => 'Eins ist anders:\nArt, Richtung, Zahl\noder Größe. Welches\npasst nicht?',
+      _ => 'Eins ist anders:\nArt, Richtung, Zahl\noder Größe. Welches\npasst nicht?',
+    },
 };

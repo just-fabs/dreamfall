@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/minigames/code_knacker.dart';
 import 'package:dreamfall/minigames/logik.dart';
@@ -51,7 +52,7 @@ Future<PuzzleHost> pumpPuzzle(WidgetTester tester, Puzzle p) async {
 }
 
 void main() {
-  for (final type in MinigameType.values) {
+  for (final type in topfMinigames) {
     // Stichprobe: leichtester, mittlerer und schwerster Rang.
     for (final rang in [0, 3, 6]) {
       testWidgets('${type.label} R$rang: per Antippen lösbar (5 Seeds)', (
@@ -171,7 +172,7 @@ void main() {
   );
 
   if (_shots.isNotEmpty) {
-    for (final type in MinigameType.values) {
+    for (final type in topfMinigames) {
       testWidgets('Screenshot ${type.label}', (tester) async {
         addTearDown(tester.view.reset);
         final p = createPuzzle(type, 1, Random(7));

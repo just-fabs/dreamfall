@@ -7,14 +7,18 @@ import 'package:dreamfall/minigames/logik.dart';
 import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
+import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
 import 'package:dreamfall/minigames/was_kommt.dart';
+import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/minigames/wortraten.dart';
 
-/// Die 12 Minigames (8 aus dem MVP, 4 neu in Feedback-Runde 1, ux-spec 8.1).
+/// Die 16 Minigames (8 aus dem MVP, 4 neu in Feedback-Runde 1, ux-spec 8.1,
+/// 4 neu in „Minispiele 2“, ux-spec 10.0: schatten, spiegel, sternbild,
+/// wasPasstNicht).
 /// Im Spiel stehen die kindgerechten Namen (F25), im Code die Fachbegriffe
 /// als Enum-Namen. Neue Typen stehen hinten (gespeichert wird der Name).
 enum MinigameType {
@@ -29,7 +33,11 @@ enum MinigameType {
   schiebepuzzle('Schiebepuzzle'),
   rohre('Rohre verbinden'),
   waage('Waage'),
-  memory('Memory');
+  memory('Memory'),
+  schatten('Schattenbilder'),
+  spiegel('Spiegelbild'),
+  sternbild('Sternbild'),
+  wasPasstNicht('Was passt nicht?');
 
   const MinigameType(this.label);
 
@@ -95,6 +103,13 @@ Puzzle createPuzzle(MinigameType type, int rang, Random rng) {
     MinigameType.rohre => RohrePuzzle.generate(r, rng),
     MinigameType.waage => WaagePuzzle.generate(r, rng),
     MinigameType.memory => MemoryPuzzle.generate(r, rng),
+    MinigameType.schatten => SchattenPuzzle.generate(r, rng),
+    MinigameType.wasPasstNicht => WasPasstNichtPuzzle.generate(r, rng),
+    // Angelegt (Enum, Texte, Zeitlimits), aber noch ohne Spiel. Nicht im Topf
+    // ([neueSpieleImTopf]), also nie erreichbar.
+    MinigameType.spiegel || MinigameType.sternbild => throw UnimplementedError(
+      '${type.name}: noch nicht gebaut',
+    ),
   };
 }
 

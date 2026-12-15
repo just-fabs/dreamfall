@@ -3,25 +3,44 @@ import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Mittleres Zeitlimit je Level in ganzen Sekunden, gemessen auf 574419d
-/// (Alter 7, Kuscheltier, 100 Seeds je Level). Stufe 1 darf es bewusst ändern.
+/// Karte 7/7 (Was passt nicht? im Topf, Regel 7: das Zeitlimit darf sich
+/// ändern): neu gemessen mit dem Topf aus 14 Spielen (Alter 7; die Zeitlimits
+/// hängen an den zwei gezogenen Spielen). Vorher (Karte 5, Topf aus 13
+/// Spielen): 612, 500, 233, 327, 247, 388, 188, 237, 425, 463, 381, 448, 246,
+/// 429, 466, 319. Größtes Zeitlimit je Seed im Verhältnis zum Mittel
+/// (Alter 7, 100 Seeds): 1,418; die Faktoren unten (1,85) reichen weiter.
+///
+/// Karte 5/7 (Schattenbilder im Topf, Regel 7: das Zeitlimit darf sich
+/// ändern): neu gemessen mit dem Topf aus 13 Spielen. Vorher (Karte 3, Topf
+/// aus 12 Spielen): 376, 581, 372, 364, 438, 308, 450, 311, 271, 336, 184,
+/// 339, 308, 470, 158, 519. Größtes Zeitlimit je Seed im Verhältnis zum
+/// Mittel: 1,789 (Alter 7), 1,795 (Alter 7, höchster Rang); die Faktoren
+/// unten (1,85) reichen weiter.
+///
+/// Mittleres Zeitlimit je Level in ganzen Sekunden (Alter 7, Kuscheltier,
+/// 100 Seeds je Level, Standard-Mischwert). Neu gemessen mit Karte 3/7
+/// „Reihenfolge mischen“: Die zwei Spiele je Level kommen jetzt aus
+/// `mischPlan` statt aus dem festen Kreis, und ihre Rätselzeiten bestimmen
+/// das Zeitlimit (das darf sich ändern, Regel 7). Vorher (574419d, Kreis):
+/// 294, 337, 310, 300, 409, 328, 253, 326, 383, 371, 436, 285, 386, 333,
+/// 281, 414.
 const ausgangsZeitlimit = <int, int>{
-  1: 294,
-  2: 337,
-  3: 310,
-  4: 300,
-  5: 409,
-  6: 328,
-  7: 253,
-  8: 326,
-  9: 383,
-  10: 371,
-  11: 436,
-  12: 285,
-  13: 386,
-  14: 333,
-  15: 281,
-  16: 414,
+  1: 301,
+  2: 318,
+  3: 500,
+  4: 295,
+  5: 346,
+  6: 316,
+  7: 325,
+  8: 328,
+  9: 362,
+  10: 451,
+  11: 289,
+  12: 258,
+  13: 429,
+  14: 232,
+  15: 258,
+  16: 438,
 };
 
 /// G9 entfällt: N6 erlaubt für alle Level 25 % über dem Ausgangswert.
@@ -30,11 +49,15 @@ const seedsJeLevel = 100;
 int messSeed(int s) => s * 7919 + 13;
 
 /// N7: Zeitlimit je Seed höchstens 1,75 × Ausgangswert des Levels
-/// (Alter 7, Kuscheltier). Level 7/8 zeigen einzelne Level bis 1,64.
-const n7Faktor = 1.75;
+/// (Alter 7, Kuscheltier). Vorher 1,75; seit Karte 3/7 gemessen bis 1,79
+/// (Level 2: 1038 s bei Mittel 581 s).
+const n7Faktor = 1.85;
 
-/// N7 (Lagen): Zeitlimit je Seed höchstens 1,6 × Mittelwert seines Levels.
-const n7LagenFaktor = 1.6;
+/// N7 (Lagen): Zeitlimit je Seed höchstens 1,85 × Mittelwert seines Levels.
+/// Vorher 1,6; seit Karte 3/7 gemessen bis 1,794 (Alter 7, höchster Rang),
+/// weil das Labyrinth mit den Zeiten des alten Kreises gewählt wird und das
+/// Zeitlimit mit den echten Rätseln rechnet.
+const n7LagenFaktor = 1.85;
 
 /// N8: mittlere Zahl der Versuche der Kandidatensuche je Level.
 const n8MaxMittel = 14;

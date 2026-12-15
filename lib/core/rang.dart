@@ -59,9 +59,35 @@ Map<MinigameType, int> startRaenge(int alter) => {
   for (final t in MinigameType.values) t: startRang(t, alter),
 };
 
+/// Die neuen Spiele aus „Minispiele 2“ (schatten, spiegel, sternbild,
+/// wasPasstNicht), die schon ziehbar sind, weil ihre Oberfläche gebaut ist.
+/// Ein Spiel kommt mit einer Zeile hier in den Topf. Solange es hier fehlt,
+/// steht es weder in [minigamesFuerAlter] noch im Level-Plan.
+const neueSpieleImTopf = <MinigameType>[
+  MinigameType.schatten,
+  MinigameType.wasPasstNicht,
+];
+
+/// Die vier neuen Spiele aus „Minispiele 2“ (Eingabe „neue Spiele“ für
+/// `mischPlan`; gezogen werden nur die, die auch im Topf stehen).
+const neueMinigames = <MinigameType>[
+  MinigameType.schatten,
+  MinigameType.spiegel,
+  MinigameType.sternbild,
+  MinigameType.wasPasstNicht,
+];
+
+/// Alle Spiele, die es als Rätsel gibt (alter Kreis plus [neueSpieleImTopf]),
+/// unabhängig vom Alter. Nur für diese gilt: `createPuzzle` und die
+/// Oberfläche funktionieren.
+List<MinigameType> get topfMinigames => [
+  ...planReihenfolge,
+  ...neueSpieleImTopf,
+];
+
 /// Die Minigame-Typen, die für dieses Alter gezogen werden dürfen.
 List<MinigameType> minigamesFuerAlter(int alter) => [
-  for (final t in planReihenfolge)
+  for (final t in topfMinigames)
     if ((t != MinigameType.lichterAus || lichterAusErlaubt(alter)) &&
         (t != MinigameType.wortraten || wortratenErlaubt(alter)))
       t,

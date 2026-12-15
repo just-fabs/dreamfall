@@ -156,7 +156,9 @@ void main() {
         expect(p.mitHilfe, isTrue);
         expect(p.cells.where((v) => v < 0).length, 0);
         expect(p.solved, isTrue);
-        expect(pauses, [true, false]);
+        // Atem-Pause endet, dann steht die Uhr wieder, weil das Rätsel
+        // gelöst ist (RN1-03).
+        expect(pauses, [true, false, true]);
         expect(tester.takeException(), isNull);
       });
     }
@@ -249,6 +251,11 @@ void main() {
         final p = game.currentPuzzle!;
         await dismissIntro(tester);
         if (crystal == 1) {
+          // Die Spieluhr spielt erst vor, solange ist die Hilfe gesperrt.
+          // Welche Spiele dran sind, hängt vom Mischplan ab.
+          if (p.type == MinigameType.spieluhr) {
+            await tester.pump(const Duration(seconds: 8));
+          }
           await tapKey(tester, 'hilfe');
           await breathe(tester);
           await breathe(tester);

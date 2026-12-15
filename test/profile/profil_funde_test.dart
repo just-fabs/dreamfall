@@ -30,8 +30,8 @@ void main() {
   final jetzt = DateTime.utc(2026, 12, 1, 12);
 
   group('Profil: fundeLevel und torHinweise (Schema 3)', () {
-    test('Schema ist 3, Defaults sind 0', () {
-      expect(profilSchemaVersion, 3);
+    test('Schema ist 4, Defaults sind 0', () {
+      expect(profilSchemaVersion, 4);
       final p = testProfil();
       expect(p.fundeLevel, List.filled(16, 0));
       expect(p.torHinweise, 0);
@@ -222,11 +222,11 @@ void main() {
       await v.laden();
       final slot = v.profile.single.slot;
       expect(v.profile.single.mutSterne, 7, reason: '4 + 3, unverändert');
-      // Nach dem Start steht die Datei im Schema 3.
+      // Nach dem Start steht die Datei im aktuellen Schema (4).
       final roh = jsonDecode(
         repo.store.daten[KeyValueProfilRepository.profileKey]!,
       );
-      expect(roh['schemaVersion'], 3);
+      expect(roh['schemaVersion'], 4);
       expect(roh['profile'][0]['fundeLevel'], List.filled(16, 0));
       expect(roh['profile'][0]['torHinweise'], 0);
 

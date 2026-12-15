@@ -114,7 +114,7 @@ void main() {
   final gesehenKurz = <String>{};
 
   group('Tippflächen in dp (alle Minigames, alle Ränge)', () {
-    for (final type in MinigameType.values) {
+    for (final type in topfMinigames) {
       for (final g in _geraete) {
         for (var rang = 0; rang < rangAnzahl; rang++) {
           testWidgets('${type.name} R$rang, ${g.name}', (tester) async {

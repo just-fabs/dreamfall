@@ -8,11 +8,13 @@ import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
+import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
 import 'package:dreamfall/minigames/was_kommt.dart';
+import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/minigames/wortraten.dart';
 import 'package:dreamfall/pixel/minigame_neu.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +56,20 @@ bool gueltigeLoesung(Puzzle p) {
           r.mask.length == r.loesung.length;
     case MemoryPuzzle m:
       return m.matched.every((x) => x) && m.pending.isEmpty;
+    case WasPasstNichtPuzzle w:
+      // Die laufende Aufgabe zeigt die richtige Karte, das Rätsel ist gelöst
+      // (Hilfe löst das ganze Rätsel).
+      return w.solved &&
+          w.aufgabeGeloest &&
+          w.karte(w.aufgabe.zielIndex) == WpnKartenZustand.richtig;
+    case SchattenPuzzle s:
+      // Die laufende Aufgabe zeigt alle richtigen Karten, das Rätsel ist
+      // gelöst (Hilfe löst das ganze Rätsel).
+      return s.solved &&
+          s.aufgabeGeloest &&
+          s.aufgabe.richtigeKarten.every(
+            (i) => s.karte(i) == SchattenKarte.richtig,
+          );
   }
   return false;
 }
@@ -110,6 +126,18 @@ void solvePerfectly(Puzzle p) {
       while (!w.solved) {
         expect(w.answer(w.current.fehlt), isTrue);
       }
+    case WasPasstNichtPuzzle w:
+      while (!w.solved) {
+        expect(w.tippe(w.aufgabe.zielIndex), WpnTipp.richtig);
+        w.weiter();
+      }
+    case SchattenPuzzle s:
+      while (!s.solved) {
+        for (final i in s.aufgabe.richtigeKarten) {
+          expect(s.tippe(i), SchattenTipp.richtig);
+        }
+        s.weiter();
+      }
     case MemoryPuzzle m:
       while (!m.solved) {
         final a = m.matched.indexOf(false);
@@ -124,7 +152,7 @@ void solvePerfectly(Puzzle p) {
 }
 
 void main() {
-  for (final type in MinigameType.values) {
+  for (final type in topfMinigames) {
     group(type.label, () {
       for (var rang = 0; rang < rangAnzahl; rang++) {
         test('R$rang: $seeds Rätsel fehlerfrei lösbar', () {

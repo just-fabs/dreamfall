@@ -10,7 +10,25 @@ import 'package:flutter_test/flutter_test.dart';
 /// nicht, Kristalle liegen je Raum, und der Fingerabdruck deckt zusätzlich die
 /// Tor-Felder und die Sternchen ab. Alter Wert (Stufe 1 und 2, `f174e62` bis
 /// `2735bbc`): 698acf63dbae733e.
-const _erwartet = '77914fa88cec7c8d';
+///
+/// Minispiele 2, Karte 3 (1.8.0+32): Das Zeitlimit hängt von den zwei
+/// gezogenen Spielen ab und ändert sich deshalb absichtlich (alter Wert,
+/// `main` `18d19de`: 77914fa88cec7c8d). Alles andere bleibt: der Wert ohne
+/// Zeitlimit ist auf `main` `18d19de` und jetzt derselbe.
+///
+/// Minispiele 2, Karte 5/7: Schattenbilder kommt in den Topf, die Paare aus
+/// `mischPlan` ändern sich, damit das Zeitlimit (Regel 7 erlaubt das). Alter
+/// Wert (Karte 3, Topf ohne neue Spiele): 0c64fc44c9acbdb2. Der Wert ohne
+/// Zeitlimit blieb dabei gleich.
+///
+/// Minispiele 2, Karte 7/7: Was passt nicht? kommt in den Topf, die Paare
+/// aus `mischPlan` ändern sich wieder (Regel 7). Alter Wert (Karte 5):
+/// -781f5a0ef6d219d4. Der Wert ohne Zeitlimit blieb gleich.
+const _erwartet = '19ae806ef9b2b64d';
+
+/// Wie [_erwartet], aber ohne das Zeitlimit; gemessen auf `b0a1dfa`
+/// (gleicher Plan wie `main` `18d19de`) vor der Änderung.
+const _erwartetOhneLimit = '-1a40d522f1572bb4';
 
 int _fnv(int h, String s) {
   for (final u in s.codeUnits) {
@@ -19,7 +37,7 @@ int _fnv(int h, String s) {
   return h;
 }
 
-String fingerabdruck() {
+String fingerabdruck({bool mitLimit = true}) {
   var h = 0xcbf29ce484222325;
   for (var level = 1; level <= 16; level++) {
     for (var s = 0; s < 100; s++) {
@@ -36,7 +54,7 @@ String fingerabdruck() {
       b.write(';exit ${m.exit};');
       b.write('crystals ${plan.crystals};');
       b.write('route ${plan.route};');
-      b.write('limit ${plan.timeLimit};');
+      if (mitLimit) b.write('limit ${plan.timeLimit};');
       b.write('tor ${plan.torReihe} ${plan.torUnten} ${plan.torOben};');
       b.write('sternchen ${plan.sternchen};');
       h = _fnv(h, b.toString());
@@ -46,6 +64,14 @@ String fingerabdruck() {
 }
 
 void main() {
+  test('Fingerabdruck ohne Zeitlimit: gleich wie auf main 18d19de '
+      '(Reihenfolge mischen ändert das Labyrinth nicht)', () {
+    final ist = fingerabdruck(mitLimit: false);
+    // ignore: avoid_print
+    print('FINGERABDRUCK_OHNE_LIMIT $ist');
+    expect(ist, _erwartetOhneLimit);
+  });
+
   test(
     'Fingerabdruck: Labyrinth, Kristalle, Weg, Zeitlimit, Tor, Sternchen',
     () {

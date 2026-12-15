@@ -220,6 +220,23 @@ abstract final class VoiceLine {
   static const hilfeZurueck = 'hilfe_zurueck';
   static const levelTorZu = 'level_tor_zu';
   static const levelTorAuf = 'level_tor_auf';
+  static const mgSchattenS0 = 'mg_schatten_s0';
+  static const mgSchattenS1 = 'mg_schatten_s1';
+  static const mgSchattenS2 = 'mg_schatten_s2';
+  static const mgSchattenKurz = 'mg_schatten_kurz';
+  static const mgSpiegelS0 = 'mg_spiegel_s0';
+  static const mgSpiegelS1 = 'mg_spiegel_s1';
+  static const mgSpiegelS2 = 'mg_spiegel_s2';
+  static const mgSpiegelKurz = 'mg_spiegel_kurz';
+  static const mgSternbildS0 = 'mg_sternbild_s0';
+  static const mgSternbildS1 = 'mg_sternbild_s1';
+  static const mgSternbildS2 = 'mg_sternbild_s2';
+  static const mgSternbildKurz = 'mg_sternbild_kurz';
+  static const mgWasPasstNichtS0 = 'mg_wasPasstNicht_s0';
+  static const mgWasPasstNichtS1 = 'mg_wasPasstNicht_s1';
+  static const mgWasPasstNichtS2 = 'mg_wasPasstNicht_s2';
+  static const mgWasPasstNichtKurz = 'mg_wasPasstNicht_kurz';
+  static const schattenAha = 'schatten_aha';
 }
 
 /// Anzeigetext je ID (`\n` = Zeilenumbruch), dieselbe Quelle wie der Ton.
@@ -435,6 +452,23 @@ const Map<String, String> voiceLineText = {
   'hilfe_zurueck': 'Du hast eine\nHilfe zurück!',
   'level_tor_zu': 'Das Tor ist noch zu.\nDer Kristall öffnet\nes. Such ihn!',
   'level_tor_auf': 'Das Tor ist offen!\nLauf nach oben!',
+  'mg_schatten_s0': 'Wer macht den\nSchatten? Tippe\nauf das Bild!',
+  'mg_schatten_s1': 'Ein Schatten an der\nWand! Wer macht\nihn? Tippe das\nBild an.',
+  'mg_schatten_s2': 'Der Schatten kann\ngedreht sein, oder\nzwei Dinge machen\nihn. Schau genau!',
+  'mg_schatten_kurz': 'Wer macht den\nSchatten?',
+  'mg_spiegel_s0': 'Der Teich spiegelt\ndas Bild. Tippe die\nFelder im Wasser!',
+  'mg_spiegel_s1': 'Oben ist das Bild,\nunten der Teich.\nMach das Spiegel-\nbild im Wasser!',
+  'mg_spiegel_s2': 'Spiegle das Bild!\nNoch mal tippen:\nAus dem Stern wird\nein Mond.',
+  'mg_spiegel_kurz': 'Spiegle das Bild\nim Teich!',
+  'mg_sternbild_s0': 'Tippe die Sterne:\nerst einen Punkt,\ndann zwei, dann\ndrei …',
+  'mg_sternbild_s1': 'Tippe die Sterne\nvon 1 an der Reihe\nnach. Dann siehst\ndu ein Bild!',
+  'mg_sternbild_s2': 'Welche Zahl kommt\nals Nächstes? Mal\nin Zweier-Schritten,\nmal rückwärts!',
+  'mg_sternbild_kurz': 'Verbinde die\nSterne!',
+  'mg_wasPasstNicht_s0': 'Ein Bild passt\nnicht dazu. Tippe\nes an!',
+  'mg_wasPasstNicht_s1': 'Schau genau: Ein\nBild ist anders.\nTippe es an!',
+  'mg_wasPasstNicht_s2': 'Eins ist anders:\nArt, Richtung, Zahl\noder Größe. Welches\npasst nicht?',
+  'mg_wasPasstNicht_kurz': 'Was passt nicht?',
+  'schatten_aha': 'Siehst du? Es war\nnur ein Schatten!',
 };
 
 /// IDs, die die Audiodatei einer anderen ID mitnutzen.

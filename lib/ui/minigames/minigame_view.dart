@@ -14,6 +14,8 @@ import 'package:dreamfall/core/hilfe.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/ui/barrierefrei.dart';
 import 'package:dreamfall/ui/minigames/aufsetz_flaeche.dart';
+import 'package:dreamfall/ui/minigames/passt_nicht_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/ui/breathing_card.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -370,6 +372,10 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
   /// Rätsels darf die Stimme nicht abgebrochen werden.
   bool _abschlussSprache = false;
 
+  /// Ticker-Zeit, zu der nach einer Pause „Geschafft!“ kommt (siehe
+  /// [loesungsPause]); `null` = keine Pause läuft.
+  double? _abschlussAm;
+
   double get t => time.value;
 
   @override
@@ -386,6 +392,11 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
       if (am != null && time.value >= am) {
         _sprichAm = null;
         _sprichAktion?.call();
+      }
+      final pause = _abschlussAm;
+      if (pause != null && time.value >= pause) {
+        _abschlussAm = null;
+        setState(_gewonnen);
       }
       if (!intro) onTick(time.value);
       final hs = helperStart;
@@ -454,6 +465,23 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
   /// Nach der Hilfe (Darstellung an die gelöste Lage anpassen).
   void onHintApplied() {}
 
+  /// Sekunden, die die gelöste Lage stehen bleibt, bevor „Geschafft!“ kommt.
+  /// 0 = sofort (alle älteren Spiele). Schattenbilder zeigt erst den
+  /// Schatten als Bild (ux-spec 10.1). Wird gelesen, wenn das Rätsel
+  /// gelöst ist; [beiGeloest] kommt direkt davor.
+  double get loesungsPause => 0;
+
+  /// Das Rätsel ist gelöst und die Pause ([loesungsPause]) beginnt.
+  void beiGeloest() {}
+
+  /// Das Spiel spricht das Lob selbst (in einer Kette nach einem eigenen
+  /// Satz); die Standard-Zeile 400 ms nach der Fanfare entfällt.
+  bool get lobSelbst => false;
+
+  /// Eine Sprach-Kette gehört zum Abschluss: beim Schließen des Rätsels
+  /// nicht abbrechen.
+  void markiereAbschlussSprache() => _abschlussSprache = true;
+
   /// Spiele können den Hilfe-Knopf zeitweise sperren (Spieluhr spielt vor).
   bool get helpBlocked => false;
 
@@ -515,20 +543,19 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
   void changed({Object? wrongKey, Sound? sound, Sound? wrongSound}) {
     setState(() {
       if (wrongKey != null) wrongFlash = (wrongKey, t);
-      if (_endAt != null) return;
+      if (_endAt != null || _abschlussAm != null) return;
       if (p.solved) {
-        banner = 'Geschafft!';
-        _endAt = t + 0.9;
-        Sfx.play(Sound.solved);
-        // Lob nur am Ende (6.2), 400 ms nach der Fanfare; `lob_ohne_hilfe`
-        // nur bei Lösung ohne Hilfe.
-        final ohneHilfe = !p.mitHilfe;
-        _spracheAm(
-          () => Sprache.sageLob(
-            LobWaehler.geteilt.naechstes(),
-            ohneHilfe: ohneHilfe,
-          ),
-        );
+        // RN1-03: Ein gelöstes Rätsel zählt immer. Ab jetzt steht die
+        // Spiel-Uhr, bis das Rätsel geschlossen ist (`puzzleSolved` gibt
+        // sie frei): Der Nebel holt das Kind in der Pause nicht ein.
+        widget.onPause?.call(true);
+        final pause = loesungsPause;
+        if (pause > 0) {
+          _abschlussAm = t + pause;
+          beiGeloest();
+          return;
+        }
+        _gewonnen();
       } else if (p.failed && manuellesEnde) {
         // Auflösung statt Scheitern-Banner (8.8.2): kein Strafton, die
         // Spiel-Uhr steht, das Kind beendet selbst.
@@ -553,6 +580,23 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
     });
   }
 
+  /// Gelöst: Banderole „Geschafft!“, fanfare, Lob (nach [loesungsPause]).
+  void _gewonnen() {
+    banner = 'Geschafft!';
+    _endAt = t + 0.9;
+    Sfx.play(Sound.solved);
+    // Lob nur am Ende (6.2), 400 ms nach der Fanfare; `lob_ohne_hilfe`
+    // nur bei Lösung ohne Hilfe.
+    if (lobSelbst) return;
+    final ohneHilfe = !p.mitHilfe;
+    _spracheAm(
+      () => Sprache.sageLob(
+        LobWaehler.geteilt.naechstes(),
+        ohneHilfe: ohneHilfe,
+      ),
+    );
+  }
+
   void _spracheAm(VoidCallback aktion) {
     _abschlussSprache = true;
     _sprichAm = t + _wirkungsAbstand;
@@ -564,7 +608,7 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
     return f != null && f.$1 == key && t - f.$2 < 0.45;
   }
 
-  bool get finished => _endAt != null;
+  bool get finished => _endAt != null || _abschlussAm != null;
 
   String get failText => 'Noch mal!';
 
@@ -1000,6 +1044,13 @@ class _PanelPainter extends CustomPainter {
         g.image(houseSprites[0].image, 62, 70);
         g.image(symbolSprites[1].image, 78, 70);
         glyph(g, checkGlyph, 90, 72, '#3c9f5a');
+      case MinigameType.schatten:
+        zeichneSchattenErklaerung(g, zt);
+      case MinigameType.wasPasstNicht:
+        zeichneWpnErklaerung(g, zt);
+      case MinigameType.spiegel:
+      case MinigameType.sternbild:
+        throw UnimplementedError('${state.p.type.name}: noch nicht gebaut');
     }
     for (var k = 0; k < 4; k++) {
       final a = zt * 1.5 + k * pi / 2;

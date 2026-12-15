@@ -38,9 +38,9 @@ void main() {
     // item_titel, item_ersetzt, schatz_titel, schatz_leer, items_neu).
     expect(
       vorhanden.length,
-      210,
+      227,
       reason: '145 + 18 + 40 + 1 (hilfe_zurueck, D15) + 4 (Stufe 2d: sterne_5, '
-          'sterne_6, sterne_gefunden_1/2) + 2 (Stufe 3d: level_tor_zu/auf)',
+          'sterne_6, sterne_gefunden_1/2) + 2 (Stufe 3d: level_tor_zu/auf) + 17 (Minispiele 2: 16 Erklärungen, schatten_aha)',
     );
   });
 

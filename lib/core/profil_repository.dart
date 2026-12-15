@@ -119,8 +119,8 @@ class KeyValueProfilRepository implements ProfilRepository {
   /// übrig bleibt, gilt der Text als unbrauchbar ([FormatException]), damit
   /// [laden] die Sicherung versuchen kann.
   ///
-  /// `schemaVersion` 1 wird dabei migriert (Items, 8.10), 2 und 3 (Funde,
-  /// Tor-Hinweise, 9.7) werden gelesen.
+  /// `schemaVersion` 1 wird dabei migriert (Items, 8.10), 2, 3 (Funde,
+  /// Tor-Hinweise, 9.7) und 4 (16 Einträge, Mischfelder) werden gelesen.
   static List<Profil> profileAusText(String text) =>
       _lies(text).profile;
 
@@ -148,6 +148,9 @@ class KeyValueProfilRepository implements ProfilRepository {
         // R5-09: Profil ohne Regel-Marke (vor 1.4.0) wurde gerade einmalig
         // aufgefüllt; sofort neu speichern, damit die Marke in der Datei steht.
         if (roh is Map && roh['hilfenRegel'] is! int) repariert = true;
+        // Schema 4: Profil ohne `durchlauf` (von vor dem Update): `neueSpieleAb`
+        // wurde gerade einmal festgehalten, sofort speichern.
+        if (Profil.brauchtFesthalten(roh)) repariert = true;
         if (version >= 2) {
           // Einmalige Reparatur (R4-02): von 1.2.0+12 falsch umgestellte
           // Profile. Danach wird neu gespeichert (`migriert`).

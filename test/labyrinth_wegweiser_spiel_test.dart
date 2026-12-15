@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/core/level_session.dart';
+import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/core/setup.dart';
 import 'package:dreamfall/core/wegweiser.dart';
 import 'package:dreamfall/game/dreamfall_game.dart';
@@ -166,7 +167,7 @@ void main() {
       // Die Erklärung gehört zum Minigame-Overlay (`currentPuzzle`). Der
       // Zustand ist derselbe wie beim offenen Minigame.
       final game = await an(tester);
-      game.puzzleOeffnen(MinigameType.values.last);
+      game.puzzleOeffnen(topfMinigames.last);
       await _frames(tester, 20);
       expect(game.currentPuzzle, isNotNull);
       expect(game.wegweiser.stufe, 0);

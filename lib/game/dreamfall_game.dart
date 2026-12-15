@@ -173,6 +173,12 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     /// Alter des Kindes (4–9): Startrang, Level-Bonus und „Lichter aus“ ab 8
     /// (UX-Spec (Vault) 8.7).
     this.alter = 7,
+
+    /// Aus dem Profil: bestimmen, welche zwei Spiele je Level kommen
+    /// (`mischPlan`, ux-spec 10.7). Ohne Profil feste Standardwerte.
+    this.mischSeed = LevelPlan.standardMischSeed,
+    this.durchlauf = 0,
+    this.neueSpieleAb,
     int? seed,
     DifficultyTracker? difficultyTracker,
     Map<MinigameType, int>? erklaerungen,
@@ -201,6 +207,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
 
   /// Alter des Kindes (4–9).
   final int alter;
+  final int mischSeed;
+  final int durchlauf;
+  final int? neueSpieleAb;
   final String albtraumName;
 
   /// Name des Kindes aus der Auswahl (leer, wenn übersprungen).
@@ -634,6 +643,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
             gruselstufe: gruselstufe,
             balancing: balancing,
             alter: alter,
+            mischSeed: mischSeed,
+            durchlauf: durchlauf,
+            neueSpieleAb: neueSpieleAb,
             rangFor: _rangFuer,
           );
     layout = WorldLayout(plan.maze);
@@ -981,7 +993,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     final stars = p.mitHilfe ? 1 : 2;
     mutSterne += stars;
     mutSterneLevel += stars;
-    session.paused = false;
+    _uhr(false);
     _closePuzzle();
     // Schrumpf-Moment (8.6.3): Freude des Begleiters, Grummel blörpt/kichert.
     Figuren.sounds.raetselGeloest(begleiter, levelGrummelStufe);
@@ -996,7 +1008,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     if (p == null || type == null) return;
     difficulty.record(type, mistakes: p.mistakes, failed: true);
     onRaetselBeendet?.call(difficulty.toMap());
-    session.paused = false;
+    _uhr(false);
     _openPuzzle(type);
   }
 
@@ -1007,6 +1019,18 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   }
 
   bool _pausiertVorher = false;
+
+  /// Die einzige Stelle, an der Rätsel, Atemübung und App-Wechsel die
+  /// Spiel-Uhr stellen (RN1-05/RN1-06). Ist die Pause-Karte offen, steht die
+  /// Uhr ohnehin; die Änderung landet im gemerkten Wert und gilt erst nach
+  /// „Weiter träumen“. Sonst würde dieser Wert die Änderung überschreiben.
+  void _uhr(bool steht) {
+    if (pausiert) {
+      _pausiertVorher = steht;
+    } else {
+      session.paused = steht;
+    }
+  }
 
   /// Pause-Karte offen (ux-spec 3.10)?
   bool get pausiert => overlays.isActive(Overlays.pause);
@@ -1043,15 +1067,15 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       // alles, wie es ist.
       if (session.paused) return;
       _vonHintergrundPausiert = true;
-      session.paused = true;
+      _uhr(true);
     } else if (_vonHintergrundPausiert) {
       _vonHintergrundPausiert = false;
-      session.paused = false;
+      _uhr(false);
     }
   }
 
   /// Atemübung im Minigame (Hilfe-Knopf): Nebel hält an (F32).
-  void setBreathing(bool on) => session.paused = on;
+  void setBreathing(bool on) => _uhr(on);
 
   bool get canBreathPause =>
       !atemPauseUsed &&
@@ -1069,7 +1093,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   }
 
   void endBreathPause() {
-    session.paused = false;
+    _uhr(false);
     overlays.remove(Overlays.atem);
   }
 

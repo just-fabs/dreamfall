@@ -418,6 +418,9 @@ class _DreamfallAppState extends State<DreamfallApp>
       playerName: p.name,
       albtraumName: p.albtraumName.isEmpty ? 'Grummel' : p.albtraumName,
       alter: p.alter,
+      mischSeed: p.mischSeed,
+      durchlauf: p.durchlauf,
+      neueSpieleAb: p.neueSpieleAb,
       difficultyTracker: DifficultyTracker(
         alter: p.alter,
         raenge: p.schwierigkeit,

@@ -5,6 +5,8 @@ import 'package:dreamfall/ui/minigames/minigame_view.dart';
 import 'package:dreamfall/ui/minigames/views_a.dart';
 import 'package:dreamfall/ui/minigames/views_b.dart';
 import 'package:dreamfall/ui/minigames/views_c.dart';
+import 'package:dreamfall/ui/minigames/views_d.dart';
+import 'package:dreamfall/ui/minigames/views_e.dart';
 import 'package:flutter/widgets.dart';
 
 /// Passende Ansicht zu einem Rätsel. Neuer Rätsel-Gegenstand → neuer
@@ -191,6 +193,39 @@ MinigameView minigameViewFor(
       hilfen: hilfen,
       hilfenMax: hilfenMax,
       onHilfeGenutzt: onHilfeGenutzt,
+    ),
+    MinigameType.schatten => SchattenView(
+      key: key,
+      puzzle: puzzle,
+      scale: scale,
+      onSolved: onSolved,
+      onFailed: onFailed,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      buddy: buddy,
+      onPause: onPause,
+      hilfen: hilfen,
+      hilfenMax: hilfenMax,
+      onHilfeGenutzt: onHilfeGenutzt,
+    ),
+    MinigameType.wasPasstNicht => WasPasstNichtView(
+      key: key,
+      puzzle: puzzle,
+      scale: scale,
+      onSolved: onSolved,
+      onFailed: onFailed,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      buddy: buddy,
+      onPause: onPause,
+      hilfen: hilfen,
+      hilfenMax: hilfenMax,
+      onHilfeGenutzt: onHilfeGenutzt,
+    ),
+    // Noch keine Oberfläche; die Spiele stehen nicht im Topf (rang.dart).
+    MinigameType.spiegel ||
+    MinigameType.sternbild => throw UnimplementedError(
+      '${puzzle.type.name}: noch nicht gebaut',
     ),
   };
 }

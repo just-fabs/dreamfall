@@ -314,6 +314,8 @@ void main() {
       expect(find.text('Der Code:'), findsOneWidget);
       expect(find.text('richtig'), findsNothing, reason: 'Legende weg');
       expect(neu, 0, reason: 'kein Auto-Weiter');
+      // Eigene Auflösung (manuellesEnde) wie vorher: Spiel-Uhr steht.
+      expect(pausen, [true, false, true]);
 
       // 11. Versuch nicht möglich: keine Palette mehr, nur „Neuer Code“.
       for (var k = 0; k < p.colors; k++) {
@@ -331,6 +333,7 @@ void main() {
       await tapKey(tester, 'code-neu');
       await tester.pump(const Duration(milliseconds: 100));
       expect(neu, 1);
+      expect(pausen.take(4), [true, false, true, false], reason: 'frei');
       expect(identical(p, erster), isFalse, reason: 'neues Rätsel');
       expect(p.rows, isEmpty, reason: '0 Versuche');
       expect(p.currentFilled, 0);

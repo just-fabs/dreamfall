@@ -210,3 +210,20 @@ ilabel_kakaotasse	Kakaotasse
 hilfe_zurueck	Du hast eine / Hilfe zurück!		
 level_tor_zu	Das Tor ist noch zu. / Der Kristall öffnet / es. Such ihn!	Das Tor ist noch zu. Der Kristall öffnet es. Such ihn!	
 level_tor_auf	Das Tor ist offen! / Lauf nach oben!		
+mg_schatten_s0	Wer macht den / Schatten? Tippe / auf das Bild!		
+mg_schatten_s1	Ein Schatten an der / Wand! Wer macht / ihn? Tippe das / Bild an.		
+mg_schatten_s2	Der Schatten kann / gedreht sein, oder / zwei Dinge machen / ihn. Schau genau!		
+mg_schatten_kurz	Wer macht den / Schatten?		
+mg_spiegel_s0	Der Teich spiegelt / das Bild. Tippe die / Felder im Wasser!		
+mg_spiegel_s1	Oben ist das Bild, / unten der Teich. / Mach das Spiegel- / bild im Wasser!	Oben ist das Bild, unten der Teich. Mach das Spiegelbild im Wasser!	
+mg_spiegel_s2	Spiegle das Bild! / Noch mal tippen: / Aus dem Stern wird / ein Mond.		
+mg_spiegel_kurz	Spiegle das Bild / im Teich!		
+mg_sternbild_s0	Tippe die Sterne: / erst einen Punkt, / dann zwei, dann / drei …	Tippe die Sterne: erst den mit einem Punkt, dann zwei, dann drei.	
+mg_sternbild_s1	Tippe die Sterne / von 1 an der Reihe / nach. Dann siehst / du ein Bild!	Tippe die Sterne von eins an der Reihe nach. Dann siehst du ein Bild!	
+mg_sternbild_s2	Welche Zahl kommt / als Nächstes? Mal / in Zweier-Schritten, / mal rückwärts!	Welche Zahl kommt als Nächstes? Mal in Zweierschritten, mal rückwärts!	
+mg_sternbild_kurz	Verbinde die / Sterne!		
+mg_wasPasstNicht_s0	Ein Bild passt / nicht dazu. Tippe / es an!		
+mg_wasPasstNicht_s1	Schau genau: Ein / Bild ist anders. / Tippe es an!		
+mg_wasPasstNicht_s2	Eins ist anders: / Art, Richtung, Zahl / oder Größe. Welches / passt nicht?		
+mg_wasPasstNicht_kurz	Was passt nicht?		
+schatten_aha	Siehst du? Es war / nur ein Schatten!		
