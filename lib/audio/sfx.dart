@@ -123,6 +123,9 @@ abstract class AudioOut {
 class SilentAudio implements AudioOut {
   /// Für Tests: welche Sounds wurden gespielt.
   final List<Sound> played = [];
+
+  /// Für Tests: Lautstärke je Eintrag in [played] (gleiche Reihenfolge).
+  final List<double> lautstaerken = [];
   Music? current;
 
   /// Für Tests: Musik ist gerade pausiert (Minigame offen).
@@ -154,7 +157,10 @@ class SilentAudio implements AudioOut {
   Future<void> vorHintergrund() async {}
 
   @override
-  void play(Sound s, {double volume = 1}) => played.add(s);
+  void play(Sound s, {double volume = 1}) {
+    played.add(s);
+    lautstaerken.add(volume);
+  }
 
   @override
   void music(Music? m) {

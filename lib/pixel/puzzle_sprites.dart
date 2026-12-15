@@ -119,6 +119,11 @@ final houseSprites = [
     PixelSprite(_house, {'o': out, 'H': c, 'w': '#fff6df'}),
 ];
 
+/// Spiegelbild (ux-spec 10.2): Glyphen 5 × 5 für Stern-Feld und Mond-Feld,
+/// in Tinte auf Gold bzw. Orange. Gleiche Bilder wie im freigegebenen Mockup.
+const spiegelSternGlyph = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
+const spiegelMondGlyph = ['.###.', '##...', '#....', '##...', '.###.'];
+
 const neqGlyph = ['....#..', '#######', '...#...', '#######', '..#....'];
 const eqGlyph = ['.......', '#######', '.......', '#######', '.......'];
 const checkGlyph = [

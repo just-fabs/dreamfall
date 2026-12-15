@@ -54,26 +54,32 @@ void main() {
   });
 
   group('Topf', () {
-    test('neueSpieleImTopf: seit Karte 7/7 genau Schattenbilder und Was '
-        'passt nicht?', () {
+    test('neueSpieleImTopf: seit Teil 2, Schritt 2 Schattenbilder, '
+        'Spiegelbild und Was passt nicht? (Sternbild noch nicht)', () {
       expect(neueSpieleImTopf, [
         MinigameType.schatten,
+        MinigameType.spiegel,
         MinigameType.wasPasstNicht,
       ]);
       expect(topfMinigames, [
         ...planReihenfolge,
         MinigameType.schatten,
+        MinigameType.spiegel,
         MinigameType.wasPasstNicht,
       ]);
     });
 
-    test('Schattenbilder und Was passt nicht? sind im Topf jedes Alters, '
-        'Spiegelbild und Sternbild nie (auch nicht im Level-Plan 1–16)', () {
-      const drin = [MinigameType.schatten, MinigameType.wasPasstNicht];
+    test('Schattenbilder, Spiegelbild und Was passt nicht? sind im Topf '
+        'jedes Alters, Sternbild nie (auch nicht im Level-Plan 1–16)', () {
+      const drin = [
+        MinigameType.schatten,
+        MinigameType.spiegel,
+        MinigameType.wasPasstNicht,
+      ];
       final ohne = _neu.where((t) => !drin.contains(t));
       for (var alter = 4; alter <= 9; alter++) {
         final topf = minigamesFuerAlter(alter);
-        expect(topf.length, anyOf(12, 13, 14), reason: 'Alter $alter');
+        expect(topf.length, anyOf(13, 14, 15), reason: 'Alter $alter');
         for (final t in drin) {
           expect(topf, contains(t), reason: 'Alter $alter');
         }
@@ -104,15 +110,10 @@ void main() {
       }
     });
 
-    test('createPuzzle für ein Spiel außerhalb des Topfs: Spiegelbild '
-        '(Logik seit Teil 2, Schritt 1) liefert ein Rätsel, Sternbild wirft '
+    test('createPuzzle für das Spiel außerhalb des Topfs: Sternbild wirft '
         '„noch nicht gebaut“', () {
       final draussen = _neu.where((t) => !neueSpieleImTopf.contains(t));
-      expect(draussen, [MinigameType.spiegel, MinigameType.sternbild]);
-      expect(
-        createPuzzle(MinigameType.spiegel, 0, Random(1)).type,
-        MinigameType.spiegel,
-      );
+      expect(draussen, [MinigameType.sternbild]);
       expect(
         () => createPuzzle(MinigameType.sternbild, 0, Random(1)),
         throwsA(

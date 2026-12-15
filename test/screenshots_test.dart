@@ -18,8 +18,10 @@ import 'package:dreamfall/minigames/code_knacker.dart';
 import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/schatten.dart';
+import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/item_sprites.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -433,6 +435,9 @@ void main() {
       // Minispiele 2, Karte 7/7: Was passt nicht? R0 (4 Karten), R5 (6 Karten).
       (MinigameType.wasPasstNicht, 0, 'wasPasstNicht-r0'),
       (MinigameType.wasPasstNicht, 5, 'wasPasstNicht-r5'),
+      // Minispiele 2, Teil 2, Karte 2/4: Spiegelbild R0 (3 × 3), R5 (5 × 4).
+      (MinigameType.spiegel, 0, 'spiegel-r0'),
+      (MinigameType.spiegel, 5, 'spiegel-r5'),
       // R4e: die alten Spiele mit 48-dp-Tippflächen, leichtester/schwerster Rang.
       (MinigameType.wortraten, 0, 'wortraten-r0'),
       (MinigameType.wortraten, 6, 'wortraten-r6'),
@@ -647,6 +652,272 @@ void main() {
       expect(b.liegtDrin(teddy), isTrue);
       expect(b.zaehle(teddy, '#c8864e'), greaterThan(20),
           reason: 'farbiger Teddy 1-fach');
+    });
+
+    // Minispiele 2, Teil 2, Karte 2/4: Spiegelbild. Jede Aufnahme nennt ihren
+    // Zeitpunkt und prüft per Pixel-Probe, dass das Element im Bild liegt.
+    SpiegelPuzzle spiegelAus(int rang, List<String> zeilen, {int farben = 1}) =>
+        SpiegelPuzzle.ausAufgabe(
+          rang,
+          SpiegelAufgabe(
+            spalten: zeilen.first.length,
+            reihen: zeilen.length,
+            farben: farben,
+            vorlage: [
+              for (final z in zeilen)
+                for (final c in z.split(''))
+                  switch (c) {
+                    'S' => SpiegelFeld.stern,
+                    'M' => SpiegelFeld.mond,
+                    _ => SpiegelFeld.leer,
+                  },
+            ],
+          ),
+        );
+
+    Future<_Rig> spiegelStart(
+      WidgetTester tester,
+      SpiegelPuzzle p, {
+      bool los = true,
+    }) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.currentPuzzle = p;
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      if (los) {
+        await dismissIntro(tester);
+        await r.run(10);
+      }
+      return r;
+    }
+
+    /// Prüft: Vorlage, Ufer und Teich liegen im Bild, Stern-Felder (Gold)
+    /// und Glyphen (Tinte) sind da.
+    void probeSpiegel(
+      _Rig r,
+      _Bild b,
+      SpiegelPuzzle p, {
+      bool teichFelder = true,
+      bool wasserkante = true,
+    }) {
+      final l = SpiegelLayout(p.aufgabe.spalten, p.aufgabe.reihen);
+      final vor = r.buehnenRect(l.x0 - 1, l.oben, l.breite + 2, l.hoehe + 2);
+      expect(b.liegtDrin(vor), isTrue, reason: 'Vorlage im Bild');
+      final ufer = r.buehnenRect(13, l.uferY, 102, 6);
+      expect(b.liegtDrin(ufer), isTrue);
+      expect(b.zaehle(ufer, '#5fa872'), greaterThan(100), reason: 'Gras');
+      // Der Goldrahmen der Hilfe deckt die Wasserkante (2 px) ab.
+      if (wasserkante) {
+        expect(b.zaehle(ufer, '#3f7fa8'), greaterThan(50), reason: 'Kante');
+      }
+      final teich = r.buehnenRect(13, l.teichY, 102, l.hoehe + 2);
+      expect(b.liegtDrin(teich), isTrue, reason: 'Teich im Bild');
+      expect(b.zaehle(teich, '#7fc8f0'), greaterThan(100), reason: 'Wasser');
+      // Vorlage: je Feld an ein Stern-/Mond-Feld mit Tinte-Glyphe.
+      for (var i = 0; i < p.aufgabe.felder; i++) {
+        final f = l.vorlageFeld(i);
+        final rect = r.buehnenRect(f.left, f.top, l.feld, l.feld);
+        expect(b.liegtDrin(rect), isTrue);
+        switch (p.aufgabe.vorlage[i]) {
+          case SpiegelFeld.stern:
+            expect(
+              b.zaehle(rect, '#ffd25e'),
+              greaterThan(0),
+              reason: 'Gold $i',
+            );
+            expect(
+              b.zaehle(rect, '#2b1c12'),
+              greaterThan(0),
+              reason: 'Stern $i',
+            );
+          case SpiegelFeld.mond:
+            expect(
+              b.zaehle(rect, '#ff9a5c'),
+              greaterThan(0),
+              reason: 'Orange $i',
+            );
+            expect(
+              b.zaehle(rect, '#2b1c12'),
+              greaterThan(0),
+              reason: 'Mond $i',
+            );
+          case SpiegelFeld.leer:
+            expect(
+              b.zaehle(rect, '#efdcb1'),
+              greaterThan(0),
+              reason: 'leer $i',
+            );
+            expect(b.zaehle(rect, '#2b1c12'), 0);
+        }
+      }
+      // Jedes Teich-Feld an der Stelle seiner Trefferfläche (halbe Fuge).
+      for (var i = 0; i < p.aufgabe.felder; i++) {
+        final t = r.pixelRect(find.byKey(ValueKey('spiegel-feld-$i')));
+        final f = l.teichFeld(i);
+        final feld = r.buehnenRect(f.left, f.top, l.feld, l.feld);
+        expect(t.contains(feld.center), isTrue, reason: 'Treffer $i');
+        expect(
+          t.width,
+          closeTo(
+            feld.width +
+                2 * r.game.pixelScale.value * r.tester.view.devicePixelRatio,
+            1.5,
+          ),
+        );
+        if (!teichFelder) continue;
+        switch (p.feld(i)) {
+          case SpiegelFeld.stern:
+            expect(
+              b.zaehle(feld, '#ffd25e'),
+              greaterThan(0),
+              reason: 'Teich Gold $i',
+            );
+            expect(b.zaehle(feld, '#2b1c12'), greaterThan(0));
+          case SpiegelFeld.mond:
+            expect(
+              b.zaehle(feld, '#ff9a5c'),
+              greaterThan(0),
+              reason: 'Teich Orange $i',
+            );
+          case SpiegelFeld.leer:
+            expect(
+              b.zaehle(feld, '#b7e3fa'),
+              greaterThan(0),
+              reason: 'Teich leer $i',
+            );
+        }
+      }
+    }
+
+    testWidgets('${d.name}: ms2-spiegel-r0 (500 ms nach „Los!“, R0, ein Stern '
+        'im Teich gesetzt wie im Mockup)', (tester) async {
+      final p = spiegelAus(0, ['S..', '..S', '...']);
+      final r = await spiegelStart(tester, p);
+      await tapKey(tester, 'spiegel-feld-5'); // Mitte rechts
+      await r.run(31); // Tipp liegt 500 ms zurück, Wackeln ruht
+      expect(p.feld(5), SpiegelFeld.stern);
+      await r.shot('ms2-spiegel-r0');
+      final b = await r.rgba();
+      probeSpiegel(r, b, p);
+    });
+
+    testWidgets('${d.name}: ms2-spiegel-r5 (R5, 5 × 4, Stern und Mond, ein '
+        'Feld falsch wie im Mockup)', (tester) async {
+      final p = spiegelAus(5, ['S..S.', '.S.M.', '....S', '..M..'], farben: 2);
+      final r = await spiegelStart(tester, p);
+      for (final (i, n) in [(15, 1), (18, 1), (13, 2), (12, 1)]) {
+        for (var k = 0; k < n; k++) {
+          await tapKey(tester, 'spiegel-feld-$i');
+        }
+      }
+      await r.run(31);
+      expect(p.feld(15), SpiegelFeld.stern);
+      expect(p.feld(13), SpiegelFeld.mond);
+      expect(p.feld(12), SpiegelFeld.stern, reason: 'ein falsches Feld');
+      expect(p.solved, isFalse);
+      await r.shot('ms2-spiegel-r5');
+      final b = await r.rgba();
+      probeSpiegel(r, b, p);
+      final l = SpiegelLayout(5, 4);
+      // Beide Farben im Teich: Gold und Orange.
+      final teich = r.buehnenRect(13, l.teichY, 102, l.hoehe + 2);
+      expect(b.zaehle(teich, '#ff9a5c'), greaterThan(0), reason: 'Mond-Feld');
+      expect(b.zaehle(teich, '#fff6c2'), greaterThan(0), reason: 'Wellenlinie');
+    });
+
+    testWidgets('${d.name}: ms2-spiegel-r3 (4 × 4, Felder 17, 500 ms nach '
+        '„Los!“, Teich leer)', (tester) async {
+      final p = SpiegelPuzzle.generate(3, Random(7));
+      final r = await spiegelStart(tester, p);
+      await r.run(31);
+      await r.shot('ms2-spiegel-r3');
+      final b = await r.rgba();
+      probeSpiegel(r, b, p);
+    });
+
+    testWidgets('${d.name}: ms2-spiegel-welle (R0, gelöst, 250 ms nach dem '
+        'Tipp: Welle läuft)', (tester) async {
+      final p = spiegelAus(0, ['S..', '..S', '...']);
+      final r = await spiegelStart(tester, p);
+      await tapKey(tester, 'spiegel-feld-5');
+      await tapKey(tester, 'spiegel-feld-6');
+      expect(p.solved, isTrue);
+      await r.run(14); // ≈ 250 ms nach dem Tipp
+      await r.shot('ms2-spiegel-welle');
+      final b = await r.rgba();
+      probeSpiegel(r, b, p, teichFelder: false);
+      final l = SpiegelLayout(3, 3);
+      // Mitte der Welle: die mittlere Reihe blitzt (#fff6c2 über das Feld).
+      final mitte = l.teichFeld(3);
+      expect(
+        b.zaehle(
+          r.buehnenRect(mitte.left, mitte.top, l.feld, l.feld),
+          '#fff6c2',
+        ),
+        greaterThan(100),
+        reason: 'Welle: mittlere Reihe blitzt',
+      );
+    });
+
+    testWidgets('${d.name}: ms2-spiegel-hilfe (R0, Hilfe: Felder gesetzt, '
+        'Goldrahmen um den Teich)', (tester) async {
+      final p = spiegelAus(0, ['S..', '..S', '...']);
+      final r = await spiegelStart(tester, p);
+      await tapKey(tester, 'hilfe');
+      await r.run(3);
+      for (var i = 0; i < 2; i++) {
+        final flaeche = find.byKey(const ValueKey('atem-flaeche'));
+        final geste = await tester.startGesture(tester.getCenter(flaeche));
+        await tester.pump(const Duration(milliseconds: 2600));
+        await geste.up();
+        if (i == 0) await tester.pump(const Duration(milliseconds: 2300));
+      }
+      for (var i = 0; i < 400 && !p.solved; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(p.solved, isTrue);
+      await r.run(40); // 640 ms: alle Felder da (3 · 120 ms), Rahmen steht
+      await r.shot('ms2-spiegel-hilfe');
+      final b = await r.rgba();
+      probeSpiegel(r, b, p, wasserkante: false);
+      final l = SpiegelLayout(3, 3);
+      final rahmen = r.buehnenRect(11, l.teichY - 2, 106, l.hoehe + 6);
+      expect(b.liegtDrin(rahmen), isTrue);
+      // Der Goldrahmen: 2 px breite Gold-Streifen links und rechts vom Teich.
+      expect(
+        b.zaehle(r.buehnenRect(11, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
+        greaterThan(50),
+        reason: 'Goldrahmen links',
+      );
+      expect(
+        b.zaehle(r.buehnenRect(115, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
+        greaterThan(50),
+        reason: 'Goldrahmen rechts',
+      );
+    });
+
+    testWidgets('${d.name}: ms2-spiegel-erklaerung (300 ms nach dem Öffnen)', (
+      tester,
+    ) async {
+      final p = spiegelAus(0, ['S..', '..S', '...']);
+      final r = await spiegelStart(tester, p, los: false);
+      await r.run(10);
+      expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
+      await r.shot('ms2-spiegel-erklaerung');
+      final b = await r.rgba();
+      final vorlage = r.buehnenRect(43, 60, 24, 24);
+      expect(b.liegtDrin(vorlage), isTrue);
+      expect(
+        b.zaehle(vorlage, '#ffd25e'),
+        greaterThan(20),
+        reason: 'Stern-Feld in der Vorlage 2 × 2',
+      );
+      final teich = r.buehnenRect(43, 88, 24, 24);
+      expect(b.liegtDrin(teich), isTrue);
+      expect(b.zaehle(teich, '#7fc8f0'), greaterThan(20), reason: 'Teich');
     });
 
     // Minispiele 2, Karte 7/7: Was passt nicht?. Jede Aufnahme nennt ihren

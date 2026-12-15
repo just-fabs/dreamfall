@@ -15,7 +15,7 @@ import 'helpers/puzzle_tapper.dart';
 /// Spiel des Topfs lässt sich für Alter 4 bis 9 und Rang 0 bis 6 erzeugen und
 /// anzeigen; Spiegelbild und Sternbild stehen in keinem Plan.
 
-const _draussen = [MinigameType.spiegel, MinigameType.sternbild];
+const _draussen = [MinigameType.sternbild];
 
 void main() {
   setUp(() {
@@ -25,13 +25,14 @@ void main() {
   });
 
   group('Topf (Regel 1)', () {
-    test('Topf nach Teil 1: 12, 13 oder 14 Spiele je Alter, davon genau zwei '
-        'neue; spiegel und sternbild nie', () {
+    test('Topf (Teil 2, Schritt 2): 13, 14 oder 15 Spiele je Alter, davon '
+        'genau drei neue; sternbild nie', () {
       for (var alter = 4; alter <= 9; alter++) {
         final topf = minigamesFuerAlter(alter);
-        expect(topf.length, anyOf(12, 13, 14), reason: 'Alter $alter');
+        expect(topf.length, anyOf(13, 14, 15), reason: 'Alter $alter');
         expect(topf.where(neueMinigames.contains).toSet(), {
           MinigameType.schatten,
+          MinigameType.spiegel,
           MinigameType.wasPasstNicht,
         });
         for (final t in _draussen) {
@@ -63,19 +64,14 @@ void main() {
       expect(n, greaterThan(1000));
     });
 
-    test('Gegenversuch: Sternbild wirft „noch nicht gebaut“; Spiegelbild hat '
-        'seit Teil 2, Schritt 1 Logik, aber noch keine Oberfläche; beide '
-        'stehen nicht im Topf', () {
+    test('Gegenversuch: Sternbild wirft „noch nicht gebaut“ und steht nicht '
+        'im Topf', () {
       for (final t in _draussen) {
-        if (t == MinigameType.spiegel) {
-          expect(createPuzzle(t, 0, Random(1)).type, t);
-        } else {
-          expect(
-            () => createPuzzle(t, 0, Random(1)),
-            throwsA(isA<UnimplementedError>()),
-            reason: t.name,
-          );
-        }
+        expect(
+          () => createPuzzle(t, 0, Random(1)),
+          throwsA(isA<UnimplementedError>()),
+          reason: t.name,
+        );
         expect(topfMinigames, isNot(contains(t)));
       }
     });
@@ -131,7 +127,7 @@ void main() {
   });
 
   group('Pläne (Regel 1: kein Spiel außerhalb des Topfs im Plan)', () {
-    test('spiegel und sternbild stehen in keinem Plan: Alter 4–9 × 16 Level '
+    test('sternbild steht in keinem Plan: Alter 4–9 × 16 Level '
         '× 200 mischSeed × Durchlauf 0–3 × neueSpieleAb leer, 1, 5, 13, 16',
         () {
       for (var alter = 4; alter <= 9; alter++) {
@@ -160,7 +156,7 @@ void main() {
       }
     });
 
-    test('spiegel und sternbild stehen in keinem fertigen Level-Plan '
+    test('sternbild steht in keinem fertigen Level-Plan '
         '(LevelPlan.generate, Level 1–16, Alter 4–9)', () {
       for (var alter = 4; alter <= 9; alter++) {
         for (var level = 1; level <= 16; level++) {
@@ -181,7 +177,7 @@ void main() {
     });
 
     test('Gegenversuch: ein Spiel im Topf käme im Plan vor', () {
-      // schatten und wasPasstNicht stehen im Topf und kommen in jeder Reise
+      // schatten, spiegel und wasPasstNicht stehen im Topf und kommen in jeder Reise
       // dran. Fände der Test oben nichts, wäre er leer.
       for (var alter = 4; alter <= 9; alter++) {
         final gesehen = {
@@ -190,6 +186,7 @@ void main() {
         };
         expect(gesehen, contains(MinigameType.wasPasstNicht));
         expect(gesehen, contains(MinigameType.schatten));
+        expect(gesehen, contains(MinigameType.spiegel));
       }
     });
   });

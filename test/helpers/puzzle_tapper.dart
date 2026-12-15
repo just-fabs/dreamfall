@@ -7,6 +7,7 @@ import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
+import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
@@ -129,6 +130,18 @@ Future<void> solveByTapping(WidgetTester tester, Puzzle p) async {
         await tapKey(tester, 'passt-karte-${w.aufgabe.zielIndex}');
         if (!w.solved) await tester.pump(const Duration(milliseconds: 850));
       }
+      await schattenBisGeschafft(tester);
+    case SpiegelPuzzle s:
+      // Teich-Felder so lange weiterschalten, bis sie dem Spiegelbild
+      // gleichen (Tipp-Zyklus leer → Stern → Mond → leer). Danach steht die
+      // Welle 0,5 s, dann „Geschafft!“.
+      for (var i = 0; i < s.aufgabe.felder; i++) {
+        for (var n = 0; s.feld(i) != s.aufgabe.loesung[i]; n++) {
+          expect(n, lessThan(3), reason: 'Spiegelbild: Feld $i');
+          await tapKey(tester, 'spiegel-feld-$i');
+        }
+      }
+      expect(s.solved, isTrue);
       await schattenBisGeschafft(tester);
     case MemoryPuzzle m:
       for (var n = 0; !m.solved; n++) {

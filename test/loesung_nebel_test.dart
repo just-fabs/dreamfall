@@ -9,6 +9,7 @@ import 'package:dreamfall/main.dart';
 import 'package:dreamfall/maze/maze.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/schatten.dart';
+import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -88,6 +89,15 @@ void main() {
           }
           if (!s.solved) await tester.pump(const Duration(milliseconds: 850));
         }
+      case SpiegelPuzzle s:
+        // Felder weiterschalten, bis der Teich das Spiegelbild zeigt; nicht
+        // auf das Ende warten.
+        for (var i = 0; i < s.aufgabe.felder; i++) {
+          for (var n = 0; s.feld(i) != s.aufgabe.loesung[i]; n++) {
+            expect(n, lessThan(3));
+            await tapper.tapKey(tester, 'spiegel-feld-$i');
+          }
+        }
       case WasPasstNichtPuzzle w:
         for (var n = 0; !w.solved; n++) {
           expect(n, lessThan(3));
@@ -141,6 +151,7 @@ void main() {
   group('Gelöst zählt immer', () {
     for (final type in [
       MinigameType.schatten,
+      MinigameType.spiegel,
       MinigameType.wasPasstNicht,
       MinigameType.rechnen,
     ]) {
@@ -175,6 +186,7 @@ void main() {
 
     for (final type in [
       MinigameType.schatten,
+      MinigameType.spiegel,
       MinigameType.wasPasstNicht,
       MinigameType.rechnen,
     ]) {
@@ -201,7 +213,11 @@ void main() {
   });
 
   group('Vor dem Lösen holt der Nebel weiter ein', () {
-    for (final type in [MinigameType.schatten, MinigameType.rechnen]) {
+    for (final type in [
+      MinigameType.schatten,
+      MinigameType.spiegel,
+      MinigameType.rechnen,
+    ]) {
       testWidgets('${type.label}: offen, Zeit läuft ab', (tester) async {
         final (g, _) = await start(tester);
         final p = await oeffnen(tester, g, type);
@@ -317,6 +333,7 @@ void main() {
       MinigameType.rechnen,
       MinigameType.wasPasstNicht,
       MinigameType.schatten,
+      MinigameType.spiegel,
     ]) {
       testWidgets('${type.label}: Karte 6 s in der Lösungs-Pause', (
         tester,
@@ -344,10 +361,15 @@ void main() {
       });
     }
 
-    for (final sekunden in [0.3, 10.0]) {
-      testWidgets('Begleiter hilft, Zurück, Karte $sekunden s', (tester) async {
+    for (final (type, sekunden) in [
+      (MinigameType.rechnen, 0.3),
+      (MinigameType.rechnen, 10.0),
+      (MinigameType.spiegel, 0.3),
+      (MinigameType.spiegel, 10.0),
+    ]) {
+      testWidgets('${type.label}: Begleiter hilft, Zurück, Karte $sekunden s', (tester) async {
         final (g, _) = await start(tester);
-        final p = await oeffnen(tester, g, MinigameType.rechnen);
+        final p = await oeffnen(tester, g, type);
         await tapper.tapKey(tester, 'hilfe');
         for (var i = 0; i < 2; i++) {
           final flaeche = find.byKey(const ValueKey('atem-flaeche'));
@@ -367,16 +389,21 @@ void main() {
         }
         expect(g.session.paused, isTrue, reason: 'Karte offen: Uhr steht');
         g.weiterTraeumen();
-        await _pumpe(tester, 5);
+        await _pumpe(tester, 8);
         expect(p.solved, isTrue);
         await spielLaeuft(tester, g);
       });
     }
 
-    for (final sekunden in [0.3, 10.0]) {
-      testWidgets('Zurück in der Atemübung, Karte $sekunden s', (tester) async {
+    for (final (type, sekunden) in [
+      (MinigameType.rechnen, 0.3),
+      (MinigameType.rechnen, 10.0),
+      (MinigameType.spiegel, 0.3),
+      (MinigameType.spiegel, 10.0),
+    ]) {
+      testWidgets('${type.label}: Zurück in der Atemübung, Karte $sekunden s', (tester) async {
         final (g, _) = await start(tester);
-        final p = await oeffnen(tester, g, MinigameType.rechnen);
+        final p = await oeffnen(tester, g, type);
         await tapper.tapKey(tester, 'hilfe');
         expect(g.session.paused, isTrue);
         g.pausieren();
