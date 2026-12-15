@@ -9,6 +9,7 @@ import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
+import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
@@ -105,9 +106,11 @@ Puzzle createPuzzle(MinigameType type, int rang, Random rng) {
     MinigameType.memory => MemoryPuzzle.generate(r, rng),
     MinigameType.schatten => SchattenPuzzle.generate(r, rng),
     MinigameType.wasPasstNicht => WasPasstNichtPuzzle.generate(r, rng),
-    // Angelegt (Enum, Texte, Zeitlimits), aber noch ohne Spiel. Nicht im Topf
+    // Logik gebaut (Teil 2, Schritt 1), Oberfläche noch nicht: nicht im Topf
     // ([neueSpieleImTopf]), also nie erreichbar.
-    MinigameType.spiegel || MinigameType.sternbild => throw UnimplementedError(
+    MinigameType.spiegel => SpiegelPuzzle.generate(r, rng),
+    // Angelegt (Enum, Texte, Zeitlimits), aber noch ohne Spiel. Nicht im Topf.
+    MinigameType.sternbild => throw UnimplementedError(
       '${type.name}: noch nicht gebaut',
     ),
   };

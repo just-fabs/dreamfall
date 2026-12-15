@@ -104,23 +104,25 @@ void main() {
       }
     });
 
-    test('createPuzzle für ein Spiel außerhalb des Topfs wirft „noch nicht '
-        'gebaut“ (nur Spiegelbild und Sternbild)', () {
+    test('createPuzzle für ein Spiel außerhalb des Topfs: Spiegelbild '
+        '(Logik seit Teil 2, Schritt 1) liefert ein Rätsel, Sternbild wirft '
+        '„noch nicht gebaut“', () {
       final draussen = _neu.where((t) => !neueSpieleImTopf.contains(t));
       expect(draussen, [MinigameType.spiegel, MinigameType.sternbild]);
-      for (final t in draussen) {
-        expect(
-          () => createPuzzle(t, 0, Random(1)),
-          throwsA(
-            isA<UnimplementedError>().having(
-              (e) => e.toString(),
-              'Text',
-              contains('noch nicht gebaut'),
-            ),
+      expect(
+        createPuzzle(MinigameType.spiegel, 0, Random(1)).type,
+        MinigameType.spiegel,
+      );
+      expect(
+        () => createPuzzle(MinigameType.sternbild, 0, Random(1)),
+        throwsA(
+          isA<UnimplementedError>().having(
+            (e) => e.toString(),
+            'Text',
+            contains('noch nicht gebaut'),
           ),
-          reason: t.name,
-        );
-      }
+        ),
+      );
     });
   });
 
