@@ -22,6 +22,7 @@ import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/views_f.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/item_sprites.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -675,6 +676,18 @@ void main() {
           ),
         );
 
+    /// Die Lage der Felder, wie die Ansicht sie gerade benutzt (wächst bei
+    /// kleinem Maßstab für 48 dp, siehe `SpiegelLayout`).
+    SpiegelLayout layoutVon(_Rig r) => r.tester
+        .state<SpiegelViewState>(find.byType(SpiegelView))
+        .layout;
+
+    /// Bühnen-Rechteck im Bild. `buehnenRect` rechnet vom Pergament-Marker;
+    /// ist das Pergament je Seite [SpiegelLayout.breiteExtra] breiter,
+    /// rückt dessen Ursprung um genau so viel.
+    Rect sr(_Rig r, SpiegelLayout l, double x, double y, double w, double h) =>
+        r.buehnenRect(x + l.breiteExtra, y, w, h);
+
     Future<_Rig> spiegelStart(
       WidgetTester tester,
       SpiegelPuzzle p, {
@@ -703,23 +716,23 @@ void main() {
       bool teichFelder = true,
       bool wasserkante = true,
     }) {
-      final l = SpiegelLayout(p.aufgabe.spalten, p.aufgabe.reihen);
-      final vor = r.buehnenRect(l.x0 - 1, l.oben, l.breite + 2, l.hoehe + 2);
+      final l = layoutVon(r);
+      final vor = sr(r, l, l.x0 - 1, l.oben, l.breite + 2, l.hoehe + 2);
       expect(b.liegtDrin(vor), isTrue, reason: 'Vorlage im Bild');
-      final ufer = r.buehnenRect(13, l.uferY, 102, 6);
+      final ufer = sr(r, l, l.teichX, l.uferY, l.teichBreite, 6);
       expect(b.liegtDrin(ufer), isTrue);
       expect(b.zaehle(ufer, '#5fa872'), greaterThan(100), reason: 'Gras');
       // Der Goldrahmen der Hilfe deckt die Wasserkante (2 px) ab.
       if (wasserkante) {
         expect(b.zaehle(ufer, '#3f7fa8'), greaterThan(50), reason: 'Kante');
       }
-      final teich = r.buehnenRect(13, l.teichY, 102, l.hoehe + 2);
+      final teich = sr(r, l, l.teichX, l.teichY, l.teichBreite, l.hoehe + 2);
       expect(b.liegtDrin(teich), isTrue, reason: 'Teich im Bild');
       expect(b.zaehle(teich, '#7fc8f0'), greaterThan(100), reason: 'Wasser');
       // Vorlage: je Feld an ein Stern-/Mond-Feld mit Tinte-Glyphe.
       for (var i = 0; i < p.aufgabe.felder; i++) {
         final f = l.vorlageFeld(i);
-        final rect = r.buehnenRect(f.left, f.top, l.feld, l.feld);
+        final rect = sr(r, l, f.left, f.top, l.feld, l.feld);
         expect(b.liegtDrin(rect), isTrue);
         switch (p.aufgabe.vorlage[i]) {
           case SpiegelFeld.stern:
@@ -757,7 +770,7 @@ void main() {
       for (var i = 0; i < p.aufgabe.felder; i++) {
         final t = r.pixelRect(find.byKey(ValueKey('spiegel-feld-$i')));
         final f = l.teichFeld(i);
-        final feld = r.buehnenRect(f.left, f.top, l.feld, l.feld);
+        final feld = sr(r, l, f.left, f.top, l.feld, l.feld);
         expect(t.contains(feld.center), isTrue, reason: 'Treffer $i');
         expect(
           t.width,
@@ -821,9 +834,9 @@ void main() {
       await r.shot('ms2-spiegel-r5');
       final b = await r.rgba();
       probeSpiegel(r, b, p);
-      final l = SpiegelLayout(5, 4);
+      final l = layoutVon(r);
       // Beide Farben im Teich: Gold und Orange.
-      final teich = r.buehnenRect(13, l.teichY, 102, l.hoehe + 2);
+      final teich = sr(r, l, l.teichX, l.teichY, l.teichBreite, l.hoehe + 2);
       expect(b.zaehle(teich, '#ff9a5c'), greaterThan(0), reason: 'Mond-Feld');
       expect(b.zaehle(teich, '#fff6c2'), greaterThan(0), reason: 'Wellenlinie');
     });
@@ -849,12 +862,12 @@ void main() {
       await r.shot('ms2-spiegel-welle');
       final b = await r.rgba();
       probeSpiegel(r, b, p, teichFelder: false);
-      final l = SpiegelLayout(3, 3);
+      final l = layoutVon(r);
       // Mitte der Welle: die mittlere Reihe blitzt (#fff6c2 über das Feld).
       final mitte = l.teichFeld(3);
       expect(
         b.zaehle(
-          r.buehnenRect(mitte.left, mitte.top, l.feld, l.feld),
+          sr(r, l, mitte.left, mitte.top, l.feld, l.feld),
           '#fff6c2',
         ),
         greaterThan(100),
@@ -883,17 +896,17 @@ void main() {
       await r.shot('ms2-spiegel-hilfe');
       final b = await r.rgba();
       probeSpiegel(r, b, p, wasserkante: false);
-      final l = SpiegelLayout(3, 3);
-      final rahmen = r.buehnenRect(11, l.teichY - 2, 106, l.hoehe + 6);
+      final l = layoutVon(r);
+      final rahmen = sr(r, l, l.teichX - 2, l.teichY - 2, l.teichBreite + 4, l.hoehe + 6);
       expect(b.liegtDrin(rahmen), isTrue);
       // Der Goldrahmen: 2 px breite Gold-Streifen links und rechts vom Teich.
       expect(
-        b.zaehle(r.buehnenRect(11, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
+        b.zaehle(sr(r, l, l.teichX - 2, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
         greaterThan(50),
         reason: 'Goldrahmen links',
       );
       expect(
-        b.zaehle(r.buehnenRect(115, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
+        b.zaehle(sr(r, l, l.teichX + l.teichBreite, l.teichY, 2, l.hoehe + 2), '#ffd25e'),
         greaterThan(50),
         reason: 'Goldrahmen rechts',
       );
@@ -908,14 +921,15 @@ void main() {
       expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
       await r.shot('ms2-spiegel-erklaerung');
       final b = await r.rgba();
-      final vorlage = r.buehnenRect(43, 60, 24, 24);
+      final l = layoutVon(r);
+      final vorlage = sr(r, l, 43, 60, 24, 24);
       expect(b.liegtDrin(vorlage), isTrue);
       expect(
         b.zaehle(vorlage, '#ffd25e'),
         greaterThan(20),
         reason: 'Stern-Feld in der Vorlage 2 × 2',
       );
-      final teich = r.buehnenRect(43, 88, 24, 24);
+      final teich = sr(r, l, 43, 88, 24, 24);
       expect(b.liegtDrin(teich), isTrue);
       expect(b.zaehle(teich, '#7fc8f0'), greaterThan(20), reason: 'Teich');
     });

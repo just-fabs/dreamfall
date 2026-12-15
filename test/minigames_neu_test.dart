@@ -430,8 +430,8 @@ void main() {
           for (var level = 1; level <= 16; level++)
             ...LevelPlan.typesForLevel(level, 2, alter: alter),
         };
-        expect(alle.length, 12,
-            reason: 'Alter $alter (10 alte plus Schattenbilder und Was passt nicht?)');
+        expect(alle.length, 13,
+            reason: 'Alter $alter (10 alte plus Schattenbilder, Spiegelbild und Was passt nicht?)');
       }
     });
 
@@ -467,8 +467,8 @@ void main() {
           for (var level = 1; level <= 16; level++)
             ...LevelPlan.typesForLevel(level, 2, alter: alter),
         };
-        expect(alle.length, alter >= 7 ? 13 : 12,
-            reason: 'Alter $alter (mit Schattenbilder und Was passt nicht?)');
+        expect(alle.length, alter >= 7 ? 14 : 13,
+            reason: 'Alter $alter (mit Schattenbilder, Spiegelbild und Was passt nicht?)');
       }
     });
 
@@ -491,10 +491,10 @@ void main() {
       for (var alter = 4; alter <= 7; alter++) {
         expect(startRang(MinigameType.lichterAus, alter), 0);
         expect(lichterAusErlaubt(alter), isFalse);
-        expect(minigamesFuerAlter(alter).length, alter >= 7 ? 13 : 12);
+        expect(minigamesFuerAlter(alter).length, alter >= 7 ? 14 : 13);
         expect(startRaenge(alter).length, 16, reason: 'Eintrag bleibt erhalten');
       }
-      expect(minigamesFuerAlter(8).length, 14);
+      expect(minigamesFuerAlter(8).length, 15);
     });
   });
 

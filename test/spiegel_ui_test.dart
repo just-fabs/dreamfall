@@ -125,8 +125,9 @@ Future<_Rig> _pump(
   SpiegelPuzzle p, {
   double s = 3,
   bool los = true,
+  double hoehe = 266,
 }) async {
-  tester.view.physicalSize = Size(180 * s, 266 * s);
+  tester.view.physicalSize = Size(180 * s, hoehe * s);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final rig = _Rig(tester, p, s);
@@ -677,6 +678,77 @@ void main() {
         await r.ms(10);
         expect(p.feld(1), isNot(SpiegelFeld.leer));
         expect(p.tipps, 2);
+      });
+    }
+  });
+
+  group('Wachstum für 48 dp (Maßstab unter 2,53, B20 / R4a-02)', () {
+    // Das Mockup rechnet mit 2,67; ein Handy mit 412 dp Breite hat 2,29. Die
+    // Felder wachsen dann auf 48 dp, das Pergament mit; ab 2,53 bleibt alles
+    // wie im Mockup.
+    for (final s in const [1.8, 2.0, 2.29, 2.5, 2.67, 3.0]) {
+      for (var rang = 0; rang <= 6; rang++) {
+        test('R$rang bei Maßstab $s: jede Trefferfläche ≥ 48 dp, Raster im '
+            'Teich, Block im Pergament, Nachbarn ohne Lücke', () {
+          final cfg = spiegelRaenge[rang];
+          final nenn = SpiegelLayout.fuer(cfg);
+          final l = SpiegelLayout.fuer(
+            cfg,
+            mindestSchritt: mindestTreffer(s),
+          );
+          final n = cfg.spalten * cfg.reihen;
+          for (var i = 0; i < n; i++) {
+            final t = l.teichTreffer(i);
+            expect(t.width * s, greaterThanOrEqualTo(48.0 - 1e-9));
+            expect(t.height * s, greaterThanOrEqualTo(48.0 - 1e-9));
+            expect(t.width, greaterThanOrEqualTo(nenn.schritt));
+            expect(l.teichFeld(i).width, t.width - 2, reason: 'Fuge bleibt 2');
+            if (i % cfg.spalten < cfg.spalten - 1) {
+              expect(t.right, l.teichTreffer(i + 1).left);
+            }
+          }
+          // Raster mit mindestens 3 px Rand im Teich, Block im Pergament.
+          expect(l.x0, greaterThanOrEqualTo(l.teichX + 3));
+          expect(
+            l.x0 + l.breite,
+            lessThanOrEqualTo(l.teichX + l.teichBreite - 3),
+          );
+          expect(l.oben, greaterThanOrEqualTo(56));
+          expect(
+            l.teichFeld(n - 1).bottom + 1,
+            lessThanOrEqualTo(214 + l.hoeheExtra),
+          );
+          if (s >= 2.53) {
+            expect(l.schritt, nenn.schritt, reason: 'wie im Mockup');
+            expect(l.breiteExtra, 0);
+            expect(l.hoeheExtra, 0);
+            expect(l.x0, nenn.x0);
+            expect(l.oben, nenn.oben);
+          }
+        });
+      }
+    }
+
+    for (final (s, rang) in [(2.0, 5), (2.29, 5), (2.29, 3), (2.0, 6)]) {
+      testWidgets('R$rang bei Maßstab $s: jedes Teich-Feld ≥ 48 dp im '
+          'echten Baum und trifft das richtige Feld', (tester) async {
+        final p = SpiegelPuzzle.generate(rang, Random(rang));
+        final r = await _pump(tester, p, s: s, hoehe: 340);
+        final l = r.st.layout;
+        expect(l.schritt, greaterThan(19), reason: 'gewachsen');
+        for (var i = 0; i < p.aufgabe.felder; i++) {
+          final tr = tester.getRect(r.feld(i));
+          expect(tr.width, greaterThanOrEqualTo(48.0 - 0.01));
+          expect(tr.height, greaterThanOrEqualTo(48.0 - 0.01));
+        }
+        // Tipp in die Mitte jedes Feldes trifft genau dieses Feld.
+        for (final i in [0, p.aufgabe.felder ~/ 2, p.aufgabe.felder - 1]) {
+          final vorher = p.tipps;
+          await tester.tapAt(tester.getCenter(r.feld(i)));
+          await r.ms(10);
+          expect(p.tipps, vorher + 1);
+          expect(p.feld(i), isNot(SpiegelFeld.leer), reason: 'Feld $i');
+        }
       });
     }
   });

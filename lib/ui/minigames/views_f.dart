@@ -40,10 +40,28 @@ class SpiegelView extends MinigameView {
 }
 
 class SpiegelViewState extends MinigameViewState<SpiegelPuzzle, SpiegelView> {
-  late final SpiegelLayout layout = SpiegelLayout(
-    p.aufgabe.spalten,
-    p.aufgabe.reihen,
-  );
+  SpiegelLayout? _layout;
+  double? _layoutMassstab;
+
+  /// Die Lage der Felder: wie im Mockup, bei zu kleinem Maßstab größer, damit
+  /// jedes Teich-Feld 48 dp trifft (ux-spec 2.5, `SpiegelLayout`).
+  SpiegelLayout get layout {
+    if (_layout == null || _layoutMassstab != widget.scale) {
+      _layoutMassstab = widget.scale;
+      _layout = SpiegelLayout(
+        p.aufgabe.spalten,
+        p.aufgabe.reihen,
+        mindestSchritt: mindestTreffer(widget.scale),
+      );
+    }
+    return _layout!;
+  }
+
+  @override
+  int get breiteExtra => layout.breiteExtra;
+
+  @override
+  int get hoeheExtra => layout.hoeheExtra;
 
   /// Zeit des letzten „voll, aber falsch“ (Wackeln); `null` = keins.
   double? _wackelAb;

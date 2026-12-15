@@ -4,6 +4,8 @@
 // freigegebenen Mockup (`spiegel()` im Mockup-Skript), nicht aus eigener
 // Lesart.
 
+import 'dart:math' show max;
+
 import 'package:dreamfall/minigames/spiegel.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/puzzle_sprites.dart';
@@ -44,26 +46,51 @@ final _orange = hex('#ff9a5c');
 final _orangeHell = hex('#ffc49a');
 
 /// Lage von Vorlage, Ufer und Teich für ein Raster. Alle Maße in Bühnen-px.
+///
+/// Gezeichnet wird wie im Mockup (Felder 22 bzw. 17, Fuge 2). Reicht der
+/// Bühnen-Maßstab nicht für 48 dp je Teich-Feld (Mockup und Spec rechnen mit
+/// 2,67; auf einem Handy mit 412 dp Breite ist er 2,29), wachsen die Felder
+/// auf [mindestSchritt] − Fuge, und das Pergament wächst mit
+/// ([breiteExtra], [hoeheExtra]), wie bei den anderen Spielen (R4a-02).
 class SpiegelLayout {
-  SpiegelLayout(this.spalten, this.reihen) : feld = reihen <= 3 ? 22.0 : 17.0 {
-    breite = spalten * feld + (spalten - 1) * spiegelFuge;
-    hoehe = reihen * feld + (reihen - 1) * spiegelFuge;
-    x0 = spiegelFeldX + ((spiegelFeldBreite - breite) / 2).floorToDouble();
-    // Block: Rahmen + Raster, Ufer, Rahmen + Raster; mittig in y 56–214.
+  SpiegelLayout(this.spalten, this.reihen, {double mindestSchritt = 0}) {
+    final nenn = (reihen <= 3 ? 22.0 : 17.0) + spiegelFuge;
+    schritt = max(nenn, mindestSchritt);
+    feld = schritt - spiegelFuge;
+    breite = spalten * schritt - spiegelFuge;
+    hoehe = reihen * schritt - spiegelFuge;
+    breiteExtra = max(0, ((breite + 6 - 102) / 2).ceil());
     final block = 2 * (hoehe + 2) + spiegelUfer;
-    oben = spiegelFeldY + ((spiegelFeldHoehe - block) / 2).floorToDouble();
+    hoeheExtra = max(0, (block - spiegelFeldHoehe).ceil());
+    // Raster mittig, unabhängig von der Zusatzbreite (sie wächst je Seite).
+    x0 = spiegelFeldX + ((spiegelFeldBreite - breite) / 2).floorToDouble();
+    // Block: Rahmen + Raster, Ufer, Rahmen + Raster; mittig im Spielfeld.
+    oben =
+        spiegelFeldY +
+        ((spiegelFeldHoehe + hoeheExtra - block) / 2).floorToDouble();
   }
 
-  factory SpiegelLayout.fuer(SpiegelRang r) =>
-      SpiegelLayout(r.spalten, r.reihen);
+  /// [mindestSchritt]: kleinste Kante einer Trefferfläche in Bühnen-px
+  /// (`mindestTreffer(s)`); 0 = nur die Maße des Mockups.
+  factory SpiegelLayout.fuer(SpiegelRang r, {double mindestSchritt = 0}) =>
+      SpiegelLayout(r.spalten, r.reihen, mindestSchritt: mindestSchritt);
 
   final int spalten;
   final int reihen;
 
-  /// Kante eines Feldes: 22 bei höchstens 3 Reihen, sonst 17.
-  final double feld;
+  /// Kante eines Feldes: im Mockup 22 bei höchstens 3 Reihen, sonst 17.
+  late final double feld;
+
+  /// Abstand von Feld zu Feld (Feld + Fuge) = Kante der Trefferfläche.
+  late final double schritt;
   late final double breite;
   late final double hoehe;
+
+  /// Das Pergament muss je Seite so viele Bühnen-px breiter sein.
+  late final int breiteExtra;
+
+  /// Das Pergament muss so viele Bühnen-px höher sein.
+  late final int hoeheExtra;
 
   /// Linke Kante des ersten Feldes.
   late final double x0;
@@ -71,13 +98,17 @@ class SpiegelLayout {
   /// Obere Kante des Vorlagen-Rahmens.
   late final double oben;
 
-  double get schritt => feld + spiegelFuge;
-
   /// Obere Kante des Ufers (= unter dem Vorlagen-Rahmen).
   double get uferY => oben + hoehe + 2;
 
   /// Obere Kante des Teich-Rahmens.
   double get teichY => uferY + spiegelUfer;
+
+  /// Linke Kante von Ufer und Teich (Mockup: 13, je Seite [breiteExtra] mehr).
+  double get teichX => 13.0 - breiteExtra;
+
+  /// Breite von Ufer und Teich (Mockup: 102).
+  double get teichBreite => 102.0 + 2 * breiteExtra;
 
   /// Gezeichnetes Feld [i] der Vorlage (Index = Reihe · Spalten + Spalte).
   Rect vorlageFeld(int i) => Rect.fromLTWH(
@@ -101,7 +132,7 @@ class SpiegelLayout {
   Rect teichTreffer(int i) => teichFeld(i).inflate(spiegelFuge / 2);
 
   /// Der Teich als Ganzes (Rand und Wasser).
-  Rect get teich => Rect.fromLTWH(13, teichY, 102, hoehe + 2);
+  Rect get teich => Rect.fromLTWH(teichX, teichY, teichBreite, hoehe + 2);
 }
 
 /// Ein Feld „an“ (Stern oder Mond), wie in der Vorlage; [wasser]: unten
@@ -180,21 +211,22 @@ void zeichneSpiegel(Px g, SpiegelAnsicht a) {
   }
   // Ufer: Gras und Wasserkante über die ganze Breite.
   final uy = l.uferY;
-  g.rect(13, uy, 102, 4, _gras);
-  g.rect(13, uy, 102, 1, _grasHell);
+  final tx = l.teichX, tb = l.teichBreite, e = l.breiteExtra;
+  g.rect(tx, uy, tb, 4, _gras);
+  g.rect(tx, uy, tb, 1, _grasHell);
   for (var i = 0; i < 9; i++) {
-    g.px(16 + i * 11, uy + 1 + (i & 1), _grasDunkel);
+    g.px(16 - e + i * (11 + 2 * e / 8), uy + 1 + (i & 1), _grasDunkel);
   }
-  g.rect(13, uy + 4, 102, 2, _wasserRand);
+  g.rect(tx, uy + 4, tb, 2, _wasserRand);
   // Teich: Rand, Wasser, Kringel.
   final py = l.teichY;
-  g.rect(13, py, 102, gh + 2, _wasserRand);
-  g.rect(14, py + 1, 100, gh, _wasser);
+  g.rect(tx, py, tb, gh + 2, _wasserRand);
+  g.rect(tx + 1, py + 1, tb - 2, gh, _wasser);
   for (final (kx, ky) in [
-    (20.0, py + 4),
-    (104.0, py + 10),
-    (22.0, py + gh - 6),
-    (106.0, py + gh - 10),
+    (20.0 - e, py + 4),
+    (104.0 + e, py + 10),
+    (22.0 - e, py + gh - 6),
+    (106.0 + e, py + gh - 10),
   ]) {
     g.rect(kx, ky, 3, 1, _kringel);
   }
@@ -233,10 +265,10 @@ void zeichneSpiegel(Px g, SpiegelAnsicht a) {
   }
   if (a.goldRahmen) {
     // 2 px außen um den Teich (x 11–117, endet vor der Trennlinie y 216).
-    g.rect(11, py - 2, 106, 2, goldC);
-    g.rect(11, py + gh + 2, 106, 2, goldC);
-    g.rect(11, py, 2, gh + 2, goldC);
-    g.rect(115, py, 2, gh + 2, goldC);
+    g.rect(tx - 2, py - 2, tb + 4, 2, goldC);
+    g.rect(tx - 2, py + gh + 2, tb + 4, 2, goldC);
+    g.rect(tx - 2, py, 2, gh + 2, goldC);
+    g.rect(tx + tb, py, 2, gh + 2, goldC);
   }
 }
 

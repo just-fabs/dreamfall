@@ -3,6 +3,13 @@ import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Minispiele 2, Teil 2, Karte 2/4 (Spiegelbild im Topf, Regel 7: das
+/// Zeitlimit darf sich ändern): neu gemessen mit dem Topf von Alter 7
+/// (14 Spiele; Spiegelbild hat 25 bis 85 s je Rang). Vorher (Karte 7/7): 301, 318, 500, 295, 346, 316, 325, 328, 362, 451, 289,
+/// 258, 429, 232, 258, 438. Das Labyrinth selbst bleibt gleich (der
+/// Fingerabdruck ohne Zeitlimit ist unverändert). NM1-03 (Messen der
+/// Streuung) bleibt Sache von Karte 4/4.
+///
 /// Karte 7/7 (Was passt nicht? im Topf, Regel 7: das Zeitlimit darf sich
 /// ändern): neu gemessen mit dem Topf aus 14 Spielen (Alter 7; die Zeitlimits
 /// hängen an den zwei gezogenen Spielen). Vorher (Karte 5, Topf aus 13
@@ -25,22 +32,22 @@ import 'package:flutter_test/flutter_test.dart';
 /// 294, 337, 310, 300, 409, 328, 253, 326, 383, 371, 436, 285, 386, 333,
 /// 281, 414.
 const ausgangsZeitlimit = <int, int>{
-  1: 301,
-  2: 318,
-  3: 500,
-  4: 295,
-  5: 346,
-  6: 316,
-  7: 325,
-  8: 328,
-  9: 362,
-  10: 451,
-  11: 289,
-  12: 258,
-  13: 429,
-  14: 232,
-  15: 258,
-  16: 438,
+  1: 183,
+  2: 340,
+  3: 267,
+  4: 304,
+  5: 245,
+  6: 464,
+  7: 308,
+  8: 358,
+  9: 272,
+  10: 249,
+  11: 206,
+  12: 417,
+  13: 306,
+  14: 452,
+  15: 405,
+  16: 244,
 };
 
 /// G9 entfällt: N6 erlaubt für alle Level 25 % über dem Ausgangswert.

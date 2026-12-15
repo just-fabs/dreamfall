@@ -47,7 +47,9 @@ const Map<String, double> _bekannt = {};
 /// Code-Knacker R3–R6: 10 Zeilen (je 10 px) + Palette (24) + „Löschen“ (24)
 /// brauchen 11 Bühnen-px mehr als frei sind. Rohre R4/R5: Brett 6 Zeilen
 /// × 24 px = 144 px; R6 7 Zeilen = 168 px (7 × 48 dp = 336 dp von 444 dp
-/// freier Höhe, dazu Banderole und Hilfe-Leiste).
+/// freier Höhe, dazu Banderole und Hilfe-Leiste). Spiegelbild R3–R6: zwei
+/// Raster mit 4 Reihen je 24 px (48 dp bei s = 2,0) plus Ufer brauchen 44
+/// Bühnen-px mehr Pergament als das Mockup; 360 × 640 hat nur 6 frei.
 const Map<String, int> _kurzBekannt = {
   'codeKnacker|R3|360x640 (s=2,0)': 22,
   'codeKnacker|R4|360x640 (s=2,0)': 22,
@@ -56,6 +58,10 @@ const Map<String, int> _kurzBekannt = {
   'rohre|R4|360x640 (s=2,0)': 24,
   'rohre|R5|360x640 (s=2,0)': 24,
   'rohre|R6|360x640 (s=2,0)': 72,
+  'spiegel|R3|360x640 (s=2,0)': 68,
+  'spiegel|R4|360x640 (s=2,0)': 68,
+  'spiegel|R5|360x640 (s=2,0)': 68,
+  'spiegel|R6|360x640 (s=2,0)': 68,
 };
 
 typedef _Messung = ({List<Rect> flaechen, Rect pergament});
