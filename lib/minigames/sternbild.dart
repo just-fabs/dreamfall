@@ -53,6 +53,18 @@ const sternbildMaxVerschiebung = 6;
 /// Abstand zwischen Stern und Schild.
 const sternbildSchildAbstand = 2;
 
+/// Das Lösungsbild steht frei im Umriss: Jedes seiner Pixel liegt mindestens
+/// so weit (Bühnen-Pixel) von der Mitte jeder Verbindungslinie entfernt. Die
+/// Linie ist 2 px breit und wird auf ganze Pixel gerundet gezeichnet: Zwischen
+/// Linienrand und Bild bleibt mindestens 1 px Himmel (der Test misst ab der
+/// Linienmitte). Gemessen sind es bei allen 12 Vorlagen mindestens 3,62 px
+/// ab der Linienmitte (Drachen), also gezeichnet 2 px Himmel.
+const sternbildBildMindestabstand = 3;
+
+/// Das Lösungsbild stößt auch an keinen Stern: Zwischen jedem seiner Pixel
+/// und der Sternfläche (12 × 12) liegen mindestens so viele Bühnen-Pixel.
+const sternbildBildSternAbstand = 2;
+
 /// Die Himmelsfläche ohne Holzrahmen (2 px). Schilder müssen ganz hier
 /// liegen (strenger gelesen als „im Himmel“, damit sie nie den Rahmen
 /// berühren; siehe Annahmen im Bericht).
@@ -124,8 +136,11 @@ const _himmelFlaeche = SternRechteck(
 // 2. Bilder und die 12 Vorlagen
 // ===========================================================================
 
-/// Das Lösungsbild: vorhandenes Sprite, ganzzahlig vergrößert (4- oder
-/// 5-fach, 10.3 „Gewinnen“). Schaf und „Schaf groß“ zeigen dasselbe Bild.
+/// Das Lösungsbild: vorhandenes Sprite, ganzzahlig vergrößert (10.3
+/// „Gewinnen“). [SternbildBild.faktor] ist der Standard (4 oder 5); wie groß
+/// das Bild in einer Vorlage steht, sagt [SternbildVorlage.bildFaktor] (2 bis
+/// 5, damit es frei im Umriss steht). Schaf und „Schaf groß“ zeigen dasselbe
+/// Bild.
 enum SternbildBild {
   kreisel('Kreisel', 5),
   drachen('Drachen', 4),
@@ -144,7 +159,8 @@ enum SternbildBild {
   /// Name des Bildes („Ein Schaf!“ nach dem Lösen, TalkBack).
   final String label;
 
-  /// Vergrößerung (4 oder 5).
+  /// Standard-Vergrößerung (4 oder 5), wenn die Vorlage keinen eigenen
+  /// [SternbildVorlage.bildFaktor] setzt.
   final int faktor;
 
   /// Das Sprite in 1-facher Größe.
@@ -162,9 +178,10 @@ enum SternbildBild {
     hase => bunnySprite,
   };
 
-  /// Größe des Bildes im Himmel (mit [faktor]).
-  int get breiteImHimmel => sprite.width * faktor;
-  int get hoeheImHimmel => sprite.height * faktor;
+  /// Größe bei der Standard-Vergrößerung [faktor] (nicht unbedingt die in der
+  /// Vorlage; die steht in `SternbildAufgabe.bildBreite`).
+  int get breiteBeiFaktor => sprite.width * faktor;
+  int get hoeheBeiFaktor => sprite.height * faktor;
 }
 
 /// Eine der 12 Vorlagen (10.3 „Bilder“): Punkte in Bühnen-Pixeln relativ zur
@@ -176,35 +193,39 @@ enum SternbildVorlage {
   // Raute wie im freigegebenen Mockup: die breiteste Stelle des Kreisels
   // liegt auf der breitesten Stelle des Umrisses (S1).
   kreisel(SternbildBild.kreisel, true, [(0, -44), (32, 0), (0, 44), (-32, 0)]),
-  drachen(SternbildBild.drachen, true, [
-    (6, -50),
-    (32, -10),
-    (-6, 30),
-    (-28, -14),
-  ]),
-  fisch(SternbildBild.fisch, true, [(-36, -20), (4, -26), (36, 2), (-6, 26)]),
+  drachen(
+    SternbildBild.drachen,
+    true,
+    [(6, -50), (32, -10), (-6, 30), (-28, -14)],
+    bildFaktor: 3,
+    bildVersatz: (-2, 0),
+  ),
+  fisch(SternbildBild.fisch, true, [
+    (-36, -20),
+    (4, -26),
+    (36, 2),
+    (-6, 26),
+  ], bildFaktor: 4),
   haus(SternbildBild.haus, true, [
     (0, -40),
     (32, -8),
     (32, 32),
     (-32, 32),
     (-32, -8),
-  ]),
-  partyhut(SternbildBild.partyhut, true, [
-    (0, -52),
-    (14, -14),
-    (30, 26),
-    (-30, 26),
-    (-14, -14),
-  ]),
-  mond(SternbildBild.mond, false, [
-    (14, -54),
-    (-10, -34),
-    (-24, -8),
-    (-24, 22),
-    (-10, 46),
-    (14, 50),
-  ]),
+  ], bildFaktor: 4),
+  partyhut(
+    SternbildBild.partyhut,
+    true,
+    [(0, -52), (14, -14), (30, 26), (-30, 26), (-14, -14)],
+    bildFaktor: 2,
+    bildVersatz: (0, 12),
+  ),
+  mond(
+    SternbildBild.mond,
+    false,
+    [(14, -54), (-10, -34), (-24, -8), (-24, 22), (-10, 46), (14, 50)],
+    bildVersatz: (9, 0),
+  ),
   pilz(SternbildBild.pilz, true, [
     (-34, -6),
     (-16, -34),
@@ -212,17 +233,23 @@ enum SternbildVorlage {
     (34, -6),
     (12, 38),
     (-12, 38),
-  ]),
-  ente(SternbildBild.ente, true, [
-    (16, -48),
-    (36, -26),
-    (28, 2),
-    (14, 34),
-    (-18, 38),
-    (-36, 10),
-    (-14, -8),
-    (10, -22),
-  ]),
+  ], bildFaktor: 3),
+  ente(
+    SternbildBild.ente,
+    true,
+    [
+      (16, -48),
+      (36, -26),
+      (28, 2),
+      (14, 34),
+      (-18, 38),
+      (-36, 10),
+      (-14, -8),
+      (10, -22),
+    ],
+    bildFaktor: 3,
+    bildVersatz: (3, 9),
+  ),
   schaf(SternbildBild.schaf, true, [
     (-20, -38),
     (10, -40),
@@ -256,25 +283,48 @@ enum SternbildVorlage {
     (-19, 10),
     (-36, -18),
     (-12, -25),
-  ]),
-  hase(SternbildBild.hase, true, [
-    (-16, -58),
-    (0, -34),
-    (16, -58),
-    (28, -26),
-    (34, 10),
-    (26, 44),
-    (0, 52),
-    (-26, 44),
-    (-34, 10),
-    (-28, -26),
-  ]);
+  ], bildFaktor: 2),
+  hase(
+    SternbildBild.hase,
+    true,
+    [
+      (-16, -58),
+      (0, -34),
+      (16, -58),
+      (28, -26),
+      (34, 10),
+      (26, 44),
+      (0, 52),
+      (-26, 44),
+      (-34, 10),
+      (-28, -26),
+    ],
+    bildVersatz: (0, 2),
+  );
 
-  const SternbildVorlage(this.bild, this.geschlossen, this.punkte);
+  const SternbildVorlage(
+    this.bild,
+    this.geschlossen,
+    this.punkte, {
+    this.bildFaktor,
+    this.bildVersatz = (0, 0),
+  });
 
   final SternbildBild bild;
   final bool geschlossen;
   final List<(int, int)> punkte;
+
+  /// Vergrößerung des Lösungsbildes in dieser Vorlage, wenn sie von der des
+  /// Bildes abweicht (null: wie [SternbildBild.faktor]). Wo das Bild bei
+  /// seinem Faktor eine Linie berührt hätte, zeigt die Vorlage es kleiner
+  /// (Fisch und Haus 4-fach, Drachen, Ente und Pilz 3-fach, Partyhut und
+  /// Stern-Kumpel 2-fach), damit es frei im Umriss steht
+  /// ([sternbildBildMindestabstand], [sternbildBildSternAbstand]).
+  final int? bildFaktor;
+
+  /// Verschiebung des Bildes gegen die Mitte der Punkt-Umrandung (Pixel,
+  /// ungespiegelte Lage; bei Spiegelung dreht sich das Vorzeichen von x).
+  final (int, int) bildVersatz;
 
   int get sterne => punkte.length;
 }
@@ -481,6 +531,11 @@ class SternbildAufgabe {
 
   int get anzahl => sterne.length;
   SternbildBild get bild => vorlage.bild;
+
+  /// Vergrößerung, Breite und Höhe des Lösungsbildes in dieser Vorlage.
+  int get bildFaktor => vorlage.bildFaktor ?? bild.faktor;
+  int get bildBreite => bild.sprite.width * bildFaktor;
+  int get bildHoehe => bild.sprite.height * bildFaktor;
   bool get geschlossen => vorlage.geschlossen;
 
   SchildArt get schildArt =>

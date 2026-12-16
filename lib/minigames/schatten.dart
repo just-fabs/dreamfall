@@ -349,6 +349,7 @@ class SchattenRegeln {
     this.mindestAbstand = 0.2,
     this.paareEindeutig = true,
     this.jedesZielTraegtBei = true,
+    this.mindestBeitrag = schattenMindestBeitrag,
   });
 
   /// Kein Ablenker hat denselben Umriss wie ein Ziel, auch nicht gespiegelt
@@ -367,6 +368,12 @@ class SchattenRegeln {
   /// ist nicht gleich dem Schatten eines der beiden Ziele allein (keines
   /// deckt das andere ganz, NM1-02).
   final bool jedesZielTraegtBei;
+
+  /// R6: Wie viel jedes der zwei Ziele mindestens zum Doppelschatten
+  /// beiträgt (Abstand des Doppelschattens zum Schatten des anderen Ziels
+  /// allein, bester Ausrichtung, 0 bis 1). Gilt nur zusammen mit
+  /// [jedesZielTraegtBei]; 0 = nur „nicht ganz gedeckt“ (NM1-02).
+  final double mindestBeitrag;
 
   static const alle = SchattenRegeln();
 }
@@ -405,6 +412,13 @@ const schattenRaenge = [
 
 /// Aufgaben je Rätsel.
 const schattenAufgabenJeRaetsel = 3;
+
+/// R6 (RN1-07 / NM2-03): Jedes der zwei Ziele trägt mindestens so viel zum
+/// Doppelschatten bei: Der Doppelschatten weicht vom Schatten jedes Ziels
+/// allein in mindestens diesem Anteil der Pixel ab (Vereinigung beider
+/// Masken, beste Ausrichtung). 0,10 = ein sichtbarer Rest statt eines
+/// Flecks (vorher bis hinunter zu 2,8 %).
+const schattenMindestBeitrag = 0.10;
 
 /// Versatz der zwei Umrisse in R6 in Bildpixeln (Schatten ×3 = 12 oder 15
 /// Bühnen-px, ux-spec 10.1: 10 bis 16 px; ein Vielfaches von 3, damit die
@@ -628,17 +642,20 @@ bool _alleAnderenPaareOk(SchattenAufgabe a, SchattenRegeln regeln) {
   return true;
 }
 
-/// Ist der Doppelschatten aus [ziele] kein Schatten eines einzelnen Ziels?
-/// (Abstand 0 = gleicher Umriss bei bester Ausrichtung = ein Ziel deckt das
-/// andere ganz.)
+/// Trägt jedes Ziel in [ziele] mindestens [mindest] zum Doppelschatten bei?
+/// Der Doppelschatten darf sich vom Schatten jedes einzelnen Ziels nicht
+/// nur um weniger als [mindest] unterscheiden (Abstand 0 = gleicher Umriss
+/// bei bester Ausrichtung = ein Ziel deckt das andere ganz, NM1-02).
 bool _beideZieleTragenBei(
   List<SchattenMotiv> ziele,
   SchattenLage lage,
   int versatz,
+  double mindest,
 ) {
   final wahr = _schattenVon(ziele, lage, versatz);
+  final grenze = max(mindest, 1e-9);
   for (final z in ziele) {
-    if (schattenAbstand(wahr, _inLage(z, lage)) <= 1e-9) return false;
+    if (!_abstandAb(wahr, _inLage(z, lage), grenze)) return false;
   }
   return true;
 }
@@ -679,10 +696,16 @@ List<String> schattenAufgabeProbleme(
   }
   if (regeln.jedesZielTraegtBei &&
       a.doppel &&
-      !_beideZieleTragenBei(a.ziele, a.lage, a.versatz)) {
+      !_beideZieleTragenBei(
+        a.ziele,
+        a.lage,
+        a.versatz,
+        regeln.mindestBeitrag,
+      )) {
     fehler.add(
-      'Ein Ziel deckt das andere ganz: der Doppelschatten gleicht '
-      'dem Schatten eines Ziels allein',
+      'Ein Ziel trägt zu wenig bei: der Doppelschatten weicht vom Schatten '
+      'eines Ziels allein um weniger als ${(regeln.mindestBeitrag * 100).toStringAsFixed(0)} % ab '
+      '(deckt ganz bei 0 %)',
     );
   }
   return fehler;
@@ -778,7 +801,7 @@ SchattenAufgabe? _versuch(
   final versatz = doppel ? _zieheAus(schattenVersaetze, rng) : 0;
   if (doppel &&
       regeln.jedesZielTraegtBei &&
-      !_beideZieleTragenBei(ziele, lage, versatz)) {
+      !_beideZieleTragenBei(ziele, lage, versatz, regeln.mindestBeitrag)) {
     return null;
   }
 
