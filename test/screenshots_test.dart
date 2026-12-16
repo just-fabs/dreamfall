@@ -1248,8 +1248,8 @@ void main() {
       final bild = r.buehnenRect(
         x.toDouble(),
         y.toDouble(),
-        p.aufgabe.bild.breiteImHimmel.toDouble(),
-        p.aufgabe.bild.hoeheImHimmel.toDouble(),
+        p.aufgabe.bildBreite.toDouble(),
+        p.aufgabe.bildHoehe.toDouble(),
       );
       expect(b.liegtDrin(bild), isTrue);
       expect(
@@ -1302,6 +1302,45 @@ void main() {
       );
       expect(b.zaehle(mitte, '#ffd25e'), 0, reason: 'keine Schlusslinie');
     });
+
+    // Lösungsbilder aller 12 Vorlagen (Phone): Bild ganz da, Schilder weg.
+    // Das Bild darf keine Verbindungslinie überdecken (Abstand wird in
+    // `sternbild_test.dart` gemessen; hier sieht man es).
+    if (d.name == 'phone') {
+      for (final v in SternbildVorlage.values) {
+        testWidgets('${d.name}: ms2-sternbild-geloest-${v.name} (Lösungsbild '
+            '${v.bild.label}, Hilfe hat gelöst, Schilder ganz weg)', (
+          tester,
+        ) async {
+          final p = sternAus(
+            2,
+            v,
+            regel: SternbildRegel.aufsteigend,
+            ring: false,
+          );
+          final r = await sternStart(tester, p);
+          await tapKey(tester, 'stern-0');
+          await loeseDurchHilfe(tester, p);
+          await bisSchilderWeg(tester);
+          await r.shot('ms2-sternbild-geloest-${v.name}');
+          final b = await r.rgba();
+          probeSternbild(r, b, p, wach: v.sterne, schilder: false);
+          final (x, y) = sternbildBildEcke(p.aufgabe);
+          final bild = r.buehnenRect(
+            x.toDouble(),
+            y.toDouble(),
+            p.aufgabe.bildBreite.toDouble(),
+            p.aufgabe.bildHoehe.toDouble(),
+          );
+          expect(b.liegtDrin(bild), isTrue, reason: 'Bild im Himmel');
+          expect(
+            b.zaehle(bild, '#1a2d45'),
+            lessThan(bild.width * bild.height * 0.8),
+            reason: '${v.bild.label} gezeichnet',
+          );
+        });
+      }
+    }
 
     testWidgets('${d.name}: ms2-sternbild-hilfe (R0, Hilfe: alles '
         'verbunden, Bild steht, Schilder weg)', (tester) async {

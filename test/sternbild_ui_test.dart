@@ -272,7 +272,7 @@ void main() {
             for (final dy in [-6, 0, 6]) {
               final a = _bau(v: v, spiegeln: sp, dx: dx, dy: dy);
               final (x, y) = sternbildBildEcke(a);
-              final w = a.bild.breiteImHimmel, h = a.bild.hoeheImHimmel;
+              final w = a.bildBreite, h = a.bildHoehe;
               final wo = '${v.name} sp=$sp $dx,$dy: $x,$y ${w}x$h';
               expect(x, greaterThanOrEqualTo(14), reason: wo);
               expect(y, greaterThanOrEqualTo(58), reason: wo);

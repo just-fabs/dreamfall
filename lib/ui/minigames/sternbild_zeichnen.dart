@@ -174,20 +174,22 @@ List<(int, int)> sternbildFunkelOrte(SternbildAufgabe a) {
 }
 
 /// Mitte des Bildes im Himmel: Mitte des Rechtecks um alle Sterne („mittig
-/// im Umriss“, 10.3), ganzzahlig.
+/// im Umriss“, 10.3), ganzzahlig, plus der Versatz der Vorlage (bei
+/// Spiegelung mit umgedrehtem x), damit das Bild keine Linie berührt.
 (int, int) sternbildBildMitte(SternbildAufgabe a) {
   final xs = [for (final s in a.sterne) s.x];
   final ys = [for (final s in a.sterne) s.y];
+  final (vx, vy) = a.vorlage.bildVersatz;
   return (
-    ((xs.reduce(min) + xs.reduce(max)) / 2).round(),
-    ((ys.reduce(min) + ys.reduce(max)) / 2).round(),
+    ((xs.reduce(min) + xs.reduce(max)) / 2).round() + (a.gespiegelt ? -vx : vx),
+    ((ys.reduce(min) + ys.reduce(max)) / 2).round() + vy,
   );
 }
 
 /// Oben links des Lösungsbildes (ganzzahlig vergrößert, mittig).
 (int, int) sternbildBildEcke(SternbildAufgabe a) {
   final (mx, my) = sternbildBildMitte(a);
-  return (mx - a.bild.breiteImHimmel ~/ 2, my - a.bild.hoeheImHimmel ~/ 2);
+  return (mx - a.bildBreite ~/ 2, my - a.bildHoehe ~/ 2);
 }
 
 void _bild(Px g, SternbildAufgabe a, double alpha) {
@@ -195,7 +197,7 @@ void _bild(Px g, SternbildAufgabe a, double alpha) {
   g.flush();
   final (x, y) = sternbildBildEcke(a);
   final img = a.bild.sprite.image;
-  final f = a.bild.faktor;
+  final f = a.bildFaktor;
   final c = g.canvas;
   c.save();
   if (a.gespiegelt) {

@@ -147,60 +147,108 @@ List<String> _pruefe(SternbildAufgabe a, int rang) {
   return p;
 }
 
-
-/// Wie viele Verbindungslinien einer Aufgabe das gezeichnete Lösungsbild
-/// berühren oder kreuzen: Jedes deckende Pixel des Sprites (ganzzahlig
-/// vergrößert, bei Spiegelung wie `zeichneSternbild` gedreht) ist ein
-/// Quadrat; die Linie ist 2 px breit, also zählt ein Quadrat, das die Mitte
-/// der Linie auf 1 px Abstand erreicht. (S1: Das Bild liegt über den Linien.)
-int _linienAmBild(SternbildAufgabe a) {
+/// Kleinster Abstand (Bühnen-Pixel) zwischen der Mitte einer Verbindungslinie
+/// und einem deckenden Pixel des gezeichneten Lösungsbildes: Jedes deckende
+/// Pixel des Sprites (ganzzahlig vergrößert, bei Spiegelung wie
+/// `zeichneSternbild` gedreht) ist ein Quadrat; 0 heißt: Die Linie läuft
+/// durch das Bild. Eigene Rechnung (Strecke gegen Rechteck), unabhängig von
+/// `SternRechteck`. (S1: Das Bild darf keine Linie überdecken, RN2-07.)
+double _bildLinienAbstand(SternbildAufgabe a) {
   final (ex, ey) = sternbildBildEcke(a);
   final sp = a.bild.sprite;
-  final f = a.bild.faktor;
-  final quadrate = <SternRechteck>[];
+  final f = a.bildFaktor.toDouble();
+  var kleinster = double.infinity;
   for (var y = 0; y < sp.rows.length; y++) {
     for (var x = 0; x < sp.rows[y].length; x++) {
       if (!sp.pal.containsKey(sp.rows[y][x])) continue;
       final sx = a.gespiegelt ? sp.width - 1 - x : x;
-      final l = ex + sx * f - 1.0, o = ey + y * f - 1.0;
-      quadrate.add(SternRechteck(l, o, l + f + 2, o + f + 2));
+      final l = ex + sx * f, o = ey + y * f;
+      for (final (i, j) in a.linien) {
+        final p = a.sterne[i], q = a.sterne[j];
+        kleinster = min(
+          kleinster,
+          _streckeZuRechteck(
+            p.x + 0.0,
+            p.y + 0.0,
+            q.x + 0.0,
+            q.y + 0.0,
+            l,
+            o,
+            l + f,
+            o + f,
+          ),
+        );
+      }
     }
   }
-  var n = 0;
-  for (final (i, j) in a.linien) {
-    final p = a.sterne[i], q = a.sterne[j];
-    if (quadrate.any(
-      (r) => r.schneidetStrecke(p.x + 0.0, p.y + 0.0, q.x + 0.0, q.y + 0.0),
-    )) {
-      n++;
+  return kleinster;
+}
+
+/// Abstand der Strecke (ax,ay)–(bx,by) vom Rechteck; 0, wenn sie sich
+/// berühren oder schneiden.
+double _streckeZuRechteck(
+  double ax,
+  double ay,
+  double bx,
+  double by,
+  double l,
+  double o,
+  double r,
+  double u,
+) {
+  // Schneidet die Strecke das Rechteck? (Liang-Barsky)
+  var t0 = 0.0, t1 = 1.0, schneidet = true;
+  final dx = bx - ax, dy = by - ay;
+  final p = [-dx, dx, -dy, dy];
+  final q = [ax - l, r - ax, ay - o, u - ay];
+  for (var i = 0; i < 4 && schneidet; i++) {
+    if (p[i] == 0) {
+      if (q[i] < 0) schneidet = false;
+    } else {
+      final t = q[i] / p[i];
+      if (p[i] < 0) {
+        if (t > t1) schneidet = false;
+        t0 = max(t0, t);
+      } else {
+        if (t < t0) schneidet = false;
+        t1 = min(t1, t);
+      }
     }
   }
-  return n;
+  if (schneidet && t0 <= t1) return 0;
+  double zumRechteck(double px, double py) {
+    final ddx = max(max(l - px, px - r), 0.0);
+    final ddy = max(max(o - py, py - u), 0.0);
+    return sqrt(ddx * ddx + ddy * ddy);
+  }
+
+  double zurStrecke(double px, double py) {
+    final len = dx * dx + dy * dy;
+    final t = len == 0
+        ? 0.0
+        : (((px - ax) * dx + (py - ay) * dy) / len).clamp(0.0, 1.0);
+    return sqrt(pow(ax + dx * t - px, 2) + pow(ay + dy * t - py, 2));
+  }
+
+  return [
+    zumRechteck(ax, ay),
+    zumRechteck(bx, by),
+    zurStrecke(l, o),
+    zurStrecke(r, o),
+    zurStrecke(l, u),
+    zurStrecke(r, u),
+  ].reduce(min);
 }
 
 void main() {
-
-  group('Lösungsbild und Linien (S1)', () {
-    // Berührte Linien je Vorlage, soweit sie nicht 0 sind: Diese sieben
-    // Bilder liegen heute auf ihrer eigenen Umrisslinie (Kreisel, Haus, Schaf,
-    // Schaf groß und Hase berühren keine). Die Zahl hält den Stand fest; ux
-    // hat diese sieben nicht einzeln angesehen. Wird ein Wert kleiner oder
-    // kommt eine Vorlage hinzu, schlägt der Test an.
-    const bekannt = {
-      'drachen': 3,
-      'fisch': 1,
-      'partyhut': 4,
-      'mond': 2,
-      'pilz': 2,
-      'ente': 4,
-      'sternKumpel': 4,
-    };
-
-    test('Lösungsbild schneidet keine Linie: alle 12 Vorlagen, auch '
-        'gespiegelt; die sieben bekannten Ausnahmen mit festem Wert', () {
-      final namen = {for (final v in SternbildVorlage.values) v.name};
-      expect(bekannt.keys.toSet().difference(namen), isEmpty);
-      for (final v in SternbildVorlage.values) {
+  group('Lösungsbild und Linien (S1, RN2-07)', () {
+    // Alle 12 Vorlagen ohne Ausnahme: Das Lösungsbild liegt über den Linien
+    // und darf keine überdecken. Gemessen wird der Abstand von der
+    // Linienmitte zum nächsten deckenden Bildpixel (nicht nur, ob eine Linie
+    // berührt wird), gefordert ist [sternbildBildMindestabstand].
+    for (final v in SternbildVorlage.values) {
+      test('${v.name}: Lösungsbild hält ≥ $sternbildBildMindestabstand px '
+          'Abstand zu jeder Linie, auch gespiegelt', () {
         for (final gespiegelt in [false, true]) {
           final a = _bau(
             v: v,
@@ -208,13 +256,13 @@ void main() {
             regel: SternbildRegel.aufsteigend,
           );
           expect(
-            _linienAmBild(a),
-            bekannt[v.name] ?? 0,
+            _bildLinienAbstand(a),
+            greaterThanOrEqualTo(sternbildBildMindestabstand),
             reason: '${v.name} gespiegelt=$gespiegelt',
           );
         }
-      }
-    });
+      });
+    }
 
     test('Kreisel ist die Raute aus dem freigegebenen Mockup', () {
       expect(SternbildVorlage.kreisel.punkte, [
@@ -288,6 +336,16 @@ void main() {
       }
       expect(SternbildVorlage.schaf.bild, SternbildVorlage.schafGross.bild);
       expect(SternbildBild.schaf.label, 'Schaf');
+    });
+
+    test('Lösungsbild je Vorlage: Faktor 3, 4 oder 5, '
+        'Versatz höchstens 8 px', () {
+      for (final v in SternbildVorlage.values) {
+        final f = v.bildFaktor ?? v.bild.faktor;
+        expect(f, anyOf(3, 4, 5), reason: v.name);
+        expect(v.bildVersatz.$1.abs(), lessThanOrEqualTo(8), reason: v.name);
+        expect(v.bildVersatz.$2.abs(), lessThanOrEqualTo(14), reason: v.name);
+      }
     });
   });
 

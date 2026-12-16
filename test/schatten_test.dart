@@ -668,6 +668,92 @@ void main() {
       },
     );
 
+    // --- RN1-07 / NM2-03: das zweite Ziel trägt mindestens 10 % bei. ---
+    /// Kleinster Beitrag eines Ziels zum Doppelschatten (eigene Messung mit
+    /// [schattenAbstand]): Abstand des Doppelschattens zum Schatten eines
+    /// Ziels allein, kleinerer der beiden Werte.
+    double kleinsterBeitrag(SchattenAufgabe a) => [
+      for (final z in a.ziele)
+        schattenAbstand(a.schatten, a.lage.anwenden(z.maske)),
+    ].reduce(min);
+
+    test('RN1-07: die Grenze ist 10 %', () {
+      expect(schattenMindestBeitrag, 0.10);
+      expect(SchattenRegeln.alle.mindestBeitrag, schattenMindestBeitrag);
+    });
+
+    test(
+      'RN1-07: 1000 R6-Rätsel, jede Doppelaufgabe trägt je Ziel ≥ 10 % bei',
+      () {
+        var doppel = 0;
+        var kleinster = 1.0;
+        for (final p in _raetsel(6)) {
+          for (final a in p.aufgaben.where((a) => a.doppel)) {
+            doppel++;
+            kleinster = min(kleinster, kleinsterBeitrag(a));
+            expect(
+              kleinsterBeitrag(a),
+              greaterThanOrEqualTo(schattenMindestBeitrag),
+              reason:
+                  '${a.ziele.map((z) => z.name)} ${a.lage.name} ${a.versatz}',
+            );
+            expect(schattenAufgabeProbleme(a), isEmpty);
+          }
+        }
+        expect(doppel, 1000);
+        // ignore: avoid_print
+        print(
+          'RN1-07 R6: $doppel Doppelaufgaben, kleinster Beitrag '
+          '${(kleinster * 100).toStringAsFixed(2)} %',
+        );
+      },
+    );
+
+    test('Gegenversuch RN1-07: ohne die Grenze gibt es R6-Doppelaufgaben '
+        'unter 10 %, und die Prüfung meldet sie', () {
+      const ohne = SchattenRegeln(mindestBeitrag: 0);
+      var darunter = 0;
+      for (var seed = 0; seed < 400; seed++) {
+        final p = SchattenPuzzle.generate(6, Random(seed), regeln: ohne);
+        for (final a in p.aufgaben.where((a) => a.doppel)) {
+          if (kleinsterBeitrag(a) < schattenMindestBeitrag) {
+            darunter++;
+            expect(
+              schattenAufgabeProbleme(a).any((m) => m.contains('zu wenig')),
+              isTrue,
+            );
+            // Ohne die Grenze (nur „nicht ganz gedeckt“) ist sie gültig.
+            expect(schattenAufgabeProbleme(a, regeln: ohne), isEmpty);
+          }
+        }
+      }
+      expect(darunter, greaterThan(0));
+    });
+
+    test('RN1-07: R0 bis R5 erzeugen dieselben Aufgaben wie vor der Grenze '
+        '(Fingerabdruck über 300 Seeds je Rang)', () {
+      // FNV-1a über die Beschreibungen, vor der Änderung gemessen.
+      const erwartet = [
+        833479795,
+        1200643597,
+        4242222460,
+        3031093523,
+        2424106334,
+        520513857,
+      ];
+      for (var r = 0; r < 6; r++) {
+        var h = 0x811c9dc5;
+        final text = [
+          for (var seed = 0; seed < 300; seed++)
+            _beschreibe(SchattenPuzzle.generate(r, Random(seed))),
+        ].join('\n');
+        for (final c in text.codeUnits) {
+          h = ((h ^ c) * 0x01000193) & 0xffffffff;
+        }
+        expect(h, erwartet[r], reason: 'R$r');
+      }
+    });
+
     test('Gegenversuch NM1-02: ohne die Regel kommen die drei Seeds und weitere mit Deckung vor', () {
       const aus = SchattenRegeln(jedesZielTraegtBei: false);
       final gesehen = <int>{};
