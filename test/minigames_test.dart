@@ -10,6 +10,7 @@ import 'package:dreamfall/minigames/rechnen.dart';
 import 'package:dreamfall/minigames/rohre.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/spiegel.dart';
+import 'package:dreamfall/minigames/sternbild.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
@@ -66,6 +67,9 @@ bool gueltigeLoesung(Puzzle p) {
     case SpiegelPuzzle s:
       // Der Teich zeigt genau das Spiegelbild, das Rätsel ist gelöst.
       return s.solved && s.teichStimmt && s.teich.length == s.aufgabe.felder;
+    case SternbildPuzzle s:
+      // Alle Sterne verbunden: das Bild ist da, das Rätsel ist gelöst.
+      return s.solved && s.aufgabe.sterne.length == s.aufgabe.anzahl;
     case SchattenPuzzle s:
       // Die laufende Aufgabe zeigt alle richtigen Karten, das Rätsel ist
       // gelöst (Hilfe löst das ganze Rätsel).
@@ -143,6 +147,10 @@ void solvePerfectly(Puzzle p) {
           expect(n, lessThan(3));
           s.tippe(i);
         }
+      }
+    case SternbildPuzzle s:
+      for (var i = 0; i < s.aufgabe.anzahl; i++) {
+        expect(s.tippe(i), isNot(SternTipp.falsch));
       }
     case SchattenPuzzle s:
       while (!s.solved) {

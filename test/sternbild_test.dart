@@ -875,16 +875,13 @@ void main() {
     });
   });
 
-  group('Sternbild bleibt außerhalb des Topfs bis Schritt 4', () {
-    test('Sternbild steht noch in keiner Auswahl; die vier neuen Spiele sind '
-        'weiter alle in neueMinigames', () {
-      expect(neueSpieleImTopf, isNot(contains(MinigameType.sternbild)));
-      expect(topfMinigames, isNot(contains(MinigameType.sternbild)));
+  group('Sternbild ist im Topf (Teil 2, Schritt 4)', () {
+    test('Sternbild steht in der Auswahl jedes Alters; neueMinigames bleibt',
+        () {
+      expect(neueSpieleImTopf, contains(MinigameType.sternbild));
+      expect(topfMinigames, contains(MinigameType.sternbild));
       for (var alter = 4; alter <= 9; alter++) {
-        expect(
-          minigamesFuerAlter(alter),
-          isNot(contains(MinigameType.sternbild)),
-        );
+        expect(minigamesFuerAlter(alter), contains(MinigameType.sternbild));
       }
       expect(neueMinigames, contains(MinigameType.sternbild));
     });
