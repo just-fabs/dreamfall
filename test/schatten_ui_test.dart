@@ -15,6 +15,7 @@ import 'package:dreamfall/ui/minigames/views_d.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/messflaechen.dart';
 import 'helpers/puzzle_tapper.dart';
 
 /// Schattenbilder, Oberfläche (ux-spec 10.1, Karte 5/7): Ablauf mit
@@ -215,15 +216,15 @@ void main() {
 
     testWidgets('Schatten aller 19 Bilder in allen Lagen liegt im Spielfeld '
         'und auf der Wand', (tester) async {
-      // Das Rechteck des Schattens ist das Rechteck des Elements, das die
-      // Ansicht für ihn legt (`schatten-bild`). Hier je Aufgabe geprüft.
+      // Das Rechteck des Schattens rechnet `schattenBildBuehne` aus den
+      // Zeichen-Funktionen des Spiels. Hier je Aufgabe geprüft.
       var geprueft = 0;
       for (var seed = 0; seed < 40; seed++) {
         for (final rang in const [0, 3, 5, 6]) {
           final p = SchattenPuzzle.generate(rang, Random(seed));
           final r = await _pump(tester, p);
           for (var nr = 0; nr < 3; nr++) {
-            final b = r.buehne(find.byKey(const ValueKey('schatten-bild')));
+            final b = schattenBildBuehne(r.p);
             expect(b.left, greaterThanOrEqualTo(14), reason: 's$seed R$rang');
             expect(b.right, lessThanOrEqualTo(114));
             expect(b.top, greaterThanOrEqualTo(65));
@@ -324,7 +325,6 @@ void main() {
         'Fortschritt „Aufgabe 1 von 3“', (tester) async {
       final r = await _pump(tester, SchattenPuzzle.generate(0, Random(1)));
       expect(find.byKey(const ValueKey('schatten-wand')), findsOneWidget);
-      expect(find.byKey(const ValueKey('schatten-bild')), findsOneWidget);
       expect(
         find.bySemanticsLabel('Aufgabe 1 von 3'),
         findsOneWidget,
@@ -616,7 +616,7 @@ void main() {
               reason: 'Abstand zu den Karten');
         }
         // Das farbige Bild (der Schatten) ist ganz frei.
-        final bild = r.buehne(find.byKey(const ValueKey('schatten-bild')));
+        final bild = schattenBildBuehne(r.p);
         expect(w.overlaps(bild), isFalse);
         // Text: genau zwei Zeilen, ganz im Wölkchen, in x 11–116, y 38–60.
         final text = find.byKey(const ValueKey('schatten-wolke-text'));

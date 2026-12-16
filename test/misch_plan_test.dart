@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// „Reihenfolge mischen“ (D28 Nachtrag 1, Punkt 7, und Nachtrag 4, Regel 2):
 /// Zusagen als Test über Alter 4 bis 9 × 1000 Seeds × Durchlauf 0 bis 3 ×
-/// `neueSpieleAb` leer, 1, 5, 13, 16 × `neuZuerst` A, B, C, für 0, 2 und 4
-/// neue Spiele. Die Funktion ist rein: Der Test braucht keine Oberfläche.
+/// `neueSpieleAb` leer, 1, 5, 13, 16 × `neuZuerst` A, B, C, für 0, 2, 3 und 4
+/// neue Spiele (3 = Teil 2, Schritt 2: Spiegelbild im Topf). Die Funktion ist rein: Der Test braucht keine Oberfläche.
 
 const _alter = [4, 5, 6, 7, 8, 9];
 const _durchlaeufe = [0, 1, 2, 3];
@@ -151,11 +151,15 @@ void _pruefe(
       }
     }
   }
-  // B: je zwei neue in L0 (und L0 + 1 bei vier).
+  // B: je zwei neue in L0 (und L0 + 1 bei vier; bei drei im zweiten Level
+  // nur eins).
   if (nz == NeuZuerst.b && ab != null && n > 0 && ab <= 17 - (n + 1) ~/ 2) {
     for (var k = 0; k < n; k += 2) {
       final (a, b) = plan[ab - 1 + k ~/ 2];
-      if (!neu.contains(a) || !neu.contains(b)) {
+      // Bei ungerader Zahl (3 neue Spiele) hat das letzte Pflicht-Level nur
+      // ein neues Spiel, auf Platz 2.
+      final einzeln = k + 1 >= n;
+      if ((!einzeln && !neu.contains(a)) || !neu.contains(b)) {
         m.melde(
           'B: zwei neue im Pflicht-Level',
           '$eingabe Level ${ab + k ~/ 2}',
@@ -276,7 +280,7 @@ final _beispiele =
 
 void main() {
   group('mischPlan: Zusagen aus Formel Punkt 7', () {
-    for (final n in [0, 2, 4]) {
+    for (final n in [0, 2, 3, 4]) {
       test('$n neue Spiele: alle Zusagen über den ganzen Raum', () {
         final m = _alles(n);
         // ignore: avoid_print
@@ -437,21 +441,26 @@ void main() {
     });
   });
 
-  group('echter Topf von Teil 1 (2 neue Spiele: Schattenbilder, Was passt '
-      'nicht?; Regel 1 und 2 im Nachtrag 4)', () {
-    const zwei = [MinigameType.schatten, MinigameType.wasPasstNicht];
+  group('echter Topf (Teil 2, Schritt 4: alle 4 neuen Spiele Schattenbilder, '
+      'Spiegelbild, Sternbild, Was passt nicht?; Regel 1 und 2 im Nachtrag 4)', () {
+    const zwei = [
+      MinigameType.schatten,
+      MinigameType.spiegel,
+      MinigameType.sternbild,
+      MinigameType.wasPasstNicht,
+    ];
 
     test('neueSpieleImTopf ist die Eingabe „neue Spiele“', () {
       expect(neueSpieleImTopf, zwei);
       for (final alter in _alter) {
         final topf = minigamesFuerAlter(alter);
         expect(topf, containsAll(zwei));
-        expect(topf.where(neueSpieleImTopf.contains).length, 2);
+        expect(topf.where(neueSpieleImTopf.contains).length, 4);
       }
     });
 
     test('MG2-5-04: erstes Level nach dem Update enthält ein neues Spiel, '
-        'nach den zwei Pflicht-Leveln waren beide dran (Alter 4–9 × 300 '
+        'nach den vier Pflicht-Leveln waren alle vier dran (Alter 4–9 × 300 '
         'Seeds × Durchlauf 0–3 × neueSpieleAb 1, 5, 13)', () {
       for (final alter in _alter) {
         for (var i = 0; i < 300; i++) {
@@ -472,11 +481,16 @@ void main() {
                 1,
                 reason: '$wo: Level $ab hat genau ein neues Spiel (A)',
               );
-              final gesehen = {...erstes, ...level(ab + 1)};
+              final gesehen = {
+                ...erstes,
+                ...level(ab + 1),
+                ...level(ab + 2),
+                ...level(ab + 3),
+              };
               expect(
                 gesehen,
                 containsAll(zwei),
-                reason: '$wo: nach zwei Pflicht-Leveln beide dran',
+                reason: '$wo: nach vier Pflicht-Leveln alle vier dran',
               );
             }
           }

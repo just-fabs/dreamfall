@@ -197,23 +197,6 @@ class WasPasstNichtViewState
             );
           },
         ),
-      // Messpunkte: das Rechteck jedes Bildes auf jeder Karte (für Tests).
-      for (var i = 0; i < n; i++)
-        for (final (j, r) in wpnBildRechtecke(
-          a.karten[i],
-          plaetze[i].$1,
-          plaetze[i].$2,
-          h,
-        ).indexed)
-          st.at(
-            r.left,
-            r.top,
-            r.width,
-            r.height,
-            IgnorePointer(
-              child: SizedBox.expand(key: ValueKey('passt-bild-$i-$j')),
-            ),
-          ),
     ];
   }
 }

@@ -65,6 +65,8 @@ Map<MinigameType, int> startRaenge(int alter) => {
 /// steht es weder in [minigamesFuerAlter] noch im Level-Plan.
 const neueSpieleImTopf = <MinigameType>[
   MinigameType.schatten,
+  MinigameType.spiegel,
+  MinigameType.sternbild,
   MinigameType.wasPasstNicht,
 ];
 

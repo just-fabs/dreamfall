@@ -85,7 +85,7 @@ class _BreathingCardState extends State<BreathingCard>
       if (ex.phase != _lastPhase) {
         _lastPhase = ex.phase;
         _sagePhase();
-        setState(() {});
+        _neuZeichnen(() {});
       }
       if (ex.done) {
         if (_doneAt == null) Sfx.play(Sound.chime);
@@ -123,6 +123,14 @@ class _BreathingCardState extends State<BreathingCard>
       case BreathPhase.inhaling:
         break;
     }
+  }
+
+  /// `setState` nur, solange die Karte noch im Baum steht: Der Ticker meldet
+  /// `onDone`, die Karte wird abgebaut, und ein Zeiger-Ereignis oder das
+  /// nächste Bild darf dann nicht mehr setzen (Review Teil 1).
+  void _neuZeichnen(VoidCallback f) {
+    if (!mounted) return;
+    setState(f);
   }
 
   void _release() {
@@ -168,12 +176,12 @@ class _BreathingCardState extends State<BreathingCard>
         return Listener(
           key: const ValueKey('atem-flaeche'),
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => setState(() {
+          onPointerDown: (_) => _neuZeichnen(() {
             if (ex.phase == BreathPhase.ready) Sfx.play(Sound.inhale);
             ex.press(t);
           }),
-          onPointerUp: (_) => setState(_release),
-          onPointerCancel: (_) => setState(_release),
+          onPointerUp: (_) => _neuZeichnen(_release),
+          onPointerCancel: (_) => _neuZeichnen(_release),
           child: Stack(
             children: [
               Positioned.fill(

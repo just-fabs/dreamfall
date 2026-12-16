@@ -39,7 +39,24 @@ const _mind = 48.0;
 /// kleinste Tippfläche in dp (1 Nachkommastelle). Wird die Fläche kleiner
 /// oder kommt ein Verstoß hinzu, schlägt der Test fehl; ist ein Eintrag
 /// behoben, muss er hier gestrichen werden.
-const Map<String, double> _bekannt = {};
+/// Sternbild R3–R6 bei 360 dp Breite (Maßstab 2,0): Zwei Sterne, deren Mitten
+/// weniger als 24 px in einer Achse auseinander liegen, teilen sich die
+/// Trefferfläche in der Mitte; eine Fläche ist dann 23 statt 24 Bühnen-px
+/// (46 statt 48 dp) breit. Ab 412 dp (s = 2,29) gibt es das nicht. Kleine
+/// Displays sind kein Zielfall (D28 Nachtrag 4, Regel 8). Die Werte hier sind
+/// die der gezogenen Aufgaben (Seed 1: Ente/Schaf, 46 dp); den echten
+/// Kleinstwert über alle 12 Vorlagen (Stern-Kumpel 44 dp bei 360 dp) hält
+/// `sternbild_ui_test` („MS2-01“) fest.
+const Map<String, double> _bekannt = {
+  'sternbild|R3|360x640 (s=2,0)': 46.0,
+  'sternbild|R3|360x800 (s=2,0)': 46.0,
+  'sternbild|R4|360x640 (s=2,0)': 46.0,
+  'sternbild|R4|360x800 (s=2,0)': 46.0,
+  'sternbild|R5|360x640 (s=2,0)': 46.0,
+  'sternbild|R5|360x800 (s=2,0)': 46.0,
+  'sternbild|R6|360x640 (s=2,0)': 46.0,
+  'sternbild|R6|360x800 (s=2,0)': 46.0,
+};
 
 /// Bekannte Pergament-Überläufe (HUD/Knöpfe überdeckt): Schlüssel wie oben →
 /// Überlauf in dp (aufgerundet). Gleiche Regeln wie [_bekannt].
@@ -47,7 +64,9 @@ const Map<String, double> _bekannt = {};
 /// Code-Knacker R3–R6: 10 Zeilen (je 10 px) + Palette (24) + „Löschen“ (24)
 /// brauchen 11 Bühnen-px mehr als frei sind. Rohre R4/R5: Brett 6 Zeilen
 /// × 24 px = 144 px; R6 7 Zeilen = 168 px (7 × 48 dp = 336 dp von 444 dp
-/// freier Höhe, dazu Banderole und Hilfe-Leiste).
+/// freier Höhe, dazu Banderole und Hilfe-Leiste). Spiegelbild R3–R6: zwei
+/// Raster mit 4 Reihen je 24 px (48 dp bei s = 2,0) plus Ufer brauchen 44
+/// Bühnen-px mehr Pergament als das Mockup; 360 × 640 hat nur 6 frei.
 const Map<String, int> _kurzBekannt = {
   'codeKnacker|R3|360x640 (s=2,0)': 22,
   'codeKnacker|R4|360x640 (s=2,0)': 22,
@@ -56,6 +75,10 @@ const Map<String, int> _kurzBekannt = {
   'rohre|R4|360x640 (s=2,0)': 24,
   'rohre|R5|360x640 (s=2,0)': 24,
   'rohre|R6|360x640 (s=2,0)': 72,
+  'spiegel|R3|360x640 (s=2,0)': 68,
+  'spiegel|R4|360x640 (s=2,0)': 68,
+  'spiegel|R5|360x640 (s=2,0)': 68,
+  'spiegel|R6|360x640 (s=2,0)': 68,
 };
 
 typedef _Messung = ({List<Rect> flaechen, Rect pergament});

@@ -16,6 +16,8 @@ import 'package:dreamfall/ui/barrierefrei.dart';
 import 'package:dreamfall/ui/minigames/aufsetz_flaeche.dart';
 import 'package:dreamfall/ui/minigames/passt_nicht_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
 import 'package:dreamfall/ui/breathing_card.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -403,6 +405,7 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
       if (hs != null && time.value - hs >= helperDauer) {
         helperStart = null;
         // D15: die Hilfe löst das Rätsel vollständig, der Vorrat sinkt.
+        vorHilfe();
         if (p.loeseMitHilfe()) {
           hilfenRest = max(0, hilfenRest - 1);
           widget.onHilfeGenutzt?.call();
@@ -461,6 +464,10 @@ abstract class MinigameViewState<P extends Puzzle, W extends MinigameView>
 
   /// Für zeitgesteuerte Spiele (Spieluhr).
   void onTick(double t) {}
+
+  /// Direkt vor der Hilfe, solange das Rätsel noch den Stand des Kindes zeigt
+  /// (Spiegelbild merkt sich, was die Hilfe ändern wird).
+  void vorHilfe() {}
 
   /// Nach der Hilfe (Darstellung an die gelöste Lage anpassen).
   void onHintApplied() {}
@@ -1049,8 +1056,9 @@ class _PanelPainter extends CustomPainter {
       case MinigameType.wasPasstNicht:
         zeichneWpnErklaerung(g, zt);
       case MinigameType.spiegel:
+        zeichneSpiegelErklaerung(g, zt);
       case MinigameType.sternbild:
-        throw UnimplementedError('${state.p.type.name}: noch nicht gebaut');
+        zeichneSternbildErklaerung(g, zt);
     }
     for (var k = 0; k < 4; k++) {
       final a = zt * 1.5 + k * pi / 2;

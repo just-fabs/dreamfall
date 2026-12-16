@@ -24,7 +24,16 @@ import 'package:flutter_test/flutter_test.dart';
 /// Minispiele 2, Karte 7/7: Was passt nicht? kommt in den Topf, die Paare
 /// aus `mischPlan` ändern sich wieder (Regel 7). Alter Wert (Karte 5):
 /// -781f5a0ef6d219d4. Der Wert ohne Zeitlimit blieb gleich.
-const _erwartet = '19ae806ef9b2b64d';
+///
+/// Minispiele 2, Teil 2, Karte 2/4: Spiegelbild kommt in den Topf, die Paare
+/// aus `mischPlan` ändern sich wieder (Regel 7). Alter Wert (Karte 7/7):
+/// 19ae806ef9b2b64d. Der Wert ohne Zeitlimit blieb gleich.
+///
+/// Minispiele 2, Teil 2, Karte 4/4: Sternbild kommt in den Topf (alle vier
+/// neuen Spiele), die Paare aus `mischPlan` ändern sich wieder (Regel 7).
+/// Alter Wert (Karte 2/4): -5463ef5dc6f1659c. Der Wert ohne Zeitlimit blieb
+/// gleich (`-1a40d522f1572bb4`).
+const _erwartet = '-2dd7922b49e1243c';
 
 /// Wie [_erwartet], aber ohne das Zeitlimit; gemessen auf `b0a1dfa`
 /// (gleicher Plan wie `main` `18d19de`) vor der Änderung.

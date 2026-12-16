@@ -264,7 +264,13 @@ void main() {
           expect(p.solved, isTrue);
         }
         if (!p.solved) await solveByTapping(tester, p);
-        await tester.pump(const Duration(milliseconds: 1000));
+        // Welche Spiele dran sind, hängt vom Mischplan ab: Nach der Hilfe
+        // zeigen Schattenbilder (mit Wölkchen bis 2,9 s) und Spiegelbild
+        // (Felder plus 1 s) die Lösung noch eine Weile, ehe das Rätsel
+        // schließt und zählt: bis zum Schließen warten (höchstens 40 s).
+        for (var k = 0; k < 40 && game.currentPuzzle != null; k++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
       }
       expect(game.mutSterneLevel, 3);
       expect(tester.takeException(), isNull);
