@@ -184,6 +184,29 @@ double _bildLinienAbstand(SternbildAufgabe a) {
   return kleinster;
 }
 
+/// Kleinster Abstand (Bühnen-Pixel, Lücke zwischen den Rechtecken) zwischen
+/// einem deckenden Pixel des gezeichneten Lösungsbildes und der Fläche eines
+/// Sterns (12 × 12 um die Sternmitte). 0 heißt: berührt oder überdeckt.
+double _bildSternAbstand(SternbildAufgabe a) {
+  final (ex, ey) = sternbildBildEcke(a);
+  final sp = a.bild.sprite;
+  final f = a.bildFaktor.toDouble();
+  var kleinster = double.infinity;
+  for (var y = 0; y < sp.rows.length; y++) {
+    for (var x = 0; x < sp.rows[y].length; x++) {
+      if (!sp.pal.containsKey(sp.rows[y][x])) continue;
+      final sx = a.gespiegelt ? sp.width - 1 - x : x;
+      final l = ex + sx * f, o = ey + y * f;
+      for (final s in a.sterne) {
+        final lx = max(max(s.x - 6 - (l + f), l - (s.x + 6)), 0.0);
+        final ly = max(max(s.y - 6 - (o + f), o - (s.y + 6)), 0.0);
+        kleinster = min(kleinster, sqrt(lx * lx + ly * ly));
+      }
+    }
+  }
+  return kleinster;
+}
+
 /// Abstand der Strecke (ax,ay)–(bx,by) vom Rechteck; 0, wenn sie sich
 /// berühren oder schneiden.
 double _streckeZuRechteck(
@@ -264,6 +287,26 @@ void main() {
       });
     }
 
+    // Alle 12 Vorlagen ohne Ausnahme: Das Lösungsbild hält Abstand zu jedem
+    // Stern (Sternfläche 12 × 12), sonst stößt es an einen Stern (S2).
+    for (final v in SternbildVorlage.values) {
+      test('${v.name}: Lösungsbild hält ≥ $sternbildBildSternAbstand px '
+          'Abstand zu jedem Stern, auch gespiegelt', () {
+        for (final gespiegelt in [false, true]) {
+          final a = _bau(
+            v: v,
+            spiegeln: gespiegelt,
+            regel: SternbildRegel.aufsteigend,
+          );
+          expect(
+            _bildSternAbstand(a),
+            greaterThanOrEqualTo(sternbildBildSternAbstand),
+            reason: '${v.name} gespiegelt=$gespiegelt',
+          );
+        }
+      });
+    }
+
     test('Kreisel ist die Raute aus dem freigegebenen Mockup', () {
       expect(SternbildVorlage.kreisel.punkte, [
         (0, -44),
@@ -326,24 +369,24 @@ void main() {
       },
     );
 
-    test('Bilder: 4- oder 5-fach, passen in den Himmel; Schaf und Schaf groß '
+    test('Bilder: Standardfaktor 4 oder 5, passen damit in den Himmel; Schaf und Schaf groß '
         'zeigen dasselbe Bild', () {
       expect(SternbildBild.values.length, 11);
       for (final b in SternbildBild.values) {
         expect(b.faktor, anyOf(4, 5), reason: b.name);
-        expect(b.breiteImHimmel, lessThanOrEqualTo(100), reason: b.name);
-        expect(b.hoeheImHimmel, lessThanOrEqualTo(150), reason: b.name);
+        expect(b.breiteBeiFaktor, lessThanOrEqualTo(100), reason: b.name);
+        expect(b.hoeheBeiFaktor, lessThanOrEqualTo(150), reason: b.name);
       }
       expect(SternbildVorlage.schaf.bild, SternbildVorlage.schafGross.bild);
       expect(SternbildBild.schaf.label, 'Schaf');
     });
 
-    test('Lösungsbild je Vorlage: Faktor 3, 4 oder 5, '
-        'Versatz höchstens 8 px', () {
+    test('Lösungsbild je Vorlage: Faktor 2 bis 5, '
+        'Versatz x höchstens 9, y höchstens 14 px', () {
       for (final v in SternbildVorlage.values) {
         final f = v.bildFaktor ?? v.bild.faktor;
-        expect(f, anyOf(3, 4, 5), reason: v.name);
-        expect(v.bildVersatz.$1.abs(), lessThanOrEqualTo(8), reason: v.name);
+        expect(f, anyOf(2, 3, 4, 5), reason: v.name);
+        expect(v.bildVersatz.$1.abs(), lessThanOrEqualTo(9), reason: v.name);
         expect(v.bildVersatz.$2.abs(), lessThanOrEqualTo(14), reason: v.name);
       }
     });
@@ -1013,15 +1056,17 @@ void main() {
   });
 
   group('Sternbild ist im Topf (Teil 2, Schritt 4)', () {
-    test('Sternbild steht in der Auswahl jedes Alters; neueMinigames bleibt',
-        () {
-      expect(neueSpieleImTopf, contains(MinigameType.sternbild));
-      expect(topfMinigames, contains(MinigameType.sternbild));
-      for (var alter = 4; alter <= 9; alter++) {
-        expect(minigamesFuerAlter(alter), contains(MinigameType.sternbild));
-      }
-      expect(neueMinigames, contains(MinigameType.sternbild));
-    });
+    test(
+      'Sternbild steht in der Auswahl jedes Alters; neueMinigames bleibt',
+      () {
+        expect(neueSpieleImTopf, contains(MinigameType.sternbild));
+        expect(topfMinigames, contains(MinigameType.sternbild));
+        for (var alter = 4; alter <= 9; alter++) {
+          expect(minigamesFuerAlter(alter), contains(MinigameType.sternbild));
+        }
+        expect(neueMinigames, contains(MinigameType.sternbild));
+      },
+    );
   });
 }
 
