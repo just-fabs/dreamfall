@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Sprachclips werden beim Bau erzeugt (tool/make_voice.py), nicht versioniert
+/assets/voice/*.mp3
