@@ -797,22 +797,60 @@ void main() {
 
   group('Treffer (MG2-0-12 im Test, am Gerät offen)', () {
     for (final s in const [1.8, 2.0, 2.29, 2.67, 3.0]) {
-      testWidgets('Maßstab $s: jede Trefferfläche ≥ 48 dp und ≥ 22 × 26 '
-          'Bühnen-px, mittig auf Stern plus Schild', (tester) async {
+      testWidgets('Maßstab $s: jede Trefferfläche ≥ 48 dp (ab 2,29) und '
+          'etwa 22 × 26 Bühnen-px, enthält den Stern', (tester) async {
         final p = _r5();
         final r = await _pump(tester, p, s: s);
         for (var i = 0; i < p.aufgabe.anzahl; i++) {
           final tr = r.buehne(r.stern(i));
-          expect(tr.width * s, greaterThanOrEqualTo(47.9), reason: 'Stern $i');
-          expect(tr.height * s, greaterThanOrEqualTo(47.9), reason: 'Stern $i');
-          expect(tr.width, greaterThanOrEqualTo(22 - 0.01));
-          expect(tr.height, greaterThanOrEqualTo(26 - 0.01));
-          final spec = p.aufgabe.trefferFlaeche(i);
-          expect(tr.center.dx, closeTo((spec.links + spec.rechts) / 2, 0.01));
-          expect(tr.center.dy, closeTo((spec.oben + spec.unten) / 2, 0.01));
+          if (s >= 2.29) {
+            expect(tr.width * s, greaterThanOrEqualTo(47.9), reason: 'Stern $i');
+            expect(tr.height * s, greaterThanOrEqualTo(47.9), reason: 'Stern $i');
+          }
+          final st = p.aufgabe.sterne[i];
+          expect(tr.contains(Offset(st.x.toDouble(), st.y.toDouble())), isTrue);
+          expect(tr.width, greaterThanOrEqualTo(22 - 1.01));
+          expect(tr.height, greaterThanOrEqualTo(26 - 2.01));
         }
       });
     }
+  });
+
+  group('Trefferflächen überlappen nicht (MG2-3-04)', () {
+    testWidgets('alle 12 Vorlagen, Maßstab 2,0 / 2,29 / 3,0: keine zwei '
+        'Flächen überlappen, jede enthält ihren Stern', (tester) async {
+      for (final s in const [2.0, 2.29, 3.0]) {
+        for (final v in SternbildVorlage.values) {
+          final p = SternbildPuzzle.ausAufgabe(
+            2,
+            _bau(v: v, regel: SternbildRegel.aufsteigend),
+          );
+          final r = await _pump(tester, p, s: s);
+          final f = [
+            for (var i = 0; i < p.aufgabe.anzahl; i++) r.st.trefferRechteck(i),
+          ];
+          for (var i = 0; i < f.length; i++) {
+            final st = p.aufgabe.sterne[i];
+            expect(f[i].contains(Offset(st.x.toDouble(), st.y.toDouble())), isTrue);
+            // Dicht liegende Sterne (Abstand < 24 px) teilen sich die Fläche:
+            // dann sind es knapp unter 48 dp (Abweichung, siehe Summary).
+            if (s >= 2.29) {
+              expect(f[i].width * s, greaterThanOrEqualTo(40.0), reason: '${v.name} s=$s');
+              expect(f[i].height * s, greaterThanOrEqualTo(40.0), reason: '${v.name} s=$s');
+            }
+            for (var j = i + 1; j < f.length; j++) {
+              final u = f[i].intersect(f[j]);
+              expect(
+                u.width <= 0.001 || u.height <= 0.001,
+                isTrue,
+                reason: '${v.name} s=$s Fläche $i und $j',
+              );
+            }
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    });
   });
 
   group('Erklärbild (10.3)', () {

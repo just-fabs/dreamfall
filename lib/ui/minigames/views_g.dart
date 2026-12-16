@@ -183,15 +183,46 @@ class SternbildViewState
   }
 
   /// Trefferfläche von Stern [i] in Bühnen-px: Stern plus Schild (22 × 26),
-  /// bei kleinem Maßstab so groß, dass sie 48 dp trifft.
+  /// bei kleinem Maßstab so groß, dass sie 48 dp trifft. Zwei Sterne, die
+  /// nur 24 px auseinander liegen, überlappen sich um 1–2 px; dort endet jede
+  /// Fläche in der Mitte zwischen den beiden (sonst gewänne die obere
+  /// Fläche, auch wenn der Finger auf dem anderen Stern liegt).
   Rect trefferRechteck(int i) {
-    final r = p.aufgabe.trefferFlaeche(i);
-    final mt = mindestTreffer(widget.scale);
-    final w = max(r.rechts - r.links, mt);
-    final h = max(r.unten - r.oben, mt);
-    final mx = (r.links + r.rechts) / 2;
-    final my = (r.oben + r.unten) / 2;
-    return Rect.fromLTWH(mx - w / 2, my - h / 2, w, h);
+    Rect roh(int k) {
+      final r = p.aufgabe.trefferFlaeche(k);
+      final mt = mindestTreffer(widget.scale);
+      final w = max(r.rechts - r.links, mt);
+      final h = max(r.unten - r.oben, mt);
+      final mx = (r.links + r.rechts) / 2;
+      final my = (r.oben + r.unten) / 2;
+      return Rect.fromLTWH(mx - w / 2, my - h / 2, w, h);
+    }
+
+    final eigene = roh(i);
+    var links = eigene.left, oben = eigene.top;
+    var rechts = eigene.right, unten = eigene.bottom;
+    for (var j = 0; j < p.aufgabe.anzahl; j++) {
+      if (j == i) continue;
+      final o = roh(j);
+      final ueber = eigene.intersect(o);
+      if (ueber.width <= 0.001 || ueber.height <= 0.001) continue;
+      if (ueber.height <= ueber.width) {
+        final mitte = (eigene.center.dy + o.center.dy) / 2;
+        if (eigene.center.dy < o.center.dy) {
+          unten = min(unten, mitte);
+        } else {
+          oben = max(oben, mitte);
+        }
+      } else {
+        final mitte = (eigene.center.dx + o.center.dx) / 2;
+        if (eigene.center.dx < o.center.dx) {
+          rechts = min(rechts, mitte);
+        } else {
+          links = max(links, mitte);
+        }
+      }
+    }
+    return Rect.fromLTRB(links, oben, rechts, unten);
   }
 
   Widget _zahl(Stage st, int i) {

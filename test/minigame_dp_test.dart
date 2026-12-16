@@ -39,7 +39,21 @@ const _mind = 48.0;
 /// kleinste Tippfläche in dp (1 Nachkommastelle). Wird die Fläche kleiner
 /// oder kommt ein Verstoß hinzu, schlägt der Test fehl; ist ein Eintrag
 /// behoben, muss er hier gestrichen werden.
-const Map<String, double> _bekannt = {};
+/// Sternbild R3–R6 bei 360 dp Breite (Maßstab 2,0): Zwei Sterne, deren Mitten
+/// weniger als 24 px in einer Achse auseinander liegen, teilen sich die
+/// Trefferfläche in der Mitte; eine Fläche ist dann 23 statt 24 Bühnen-px
+/// (46 statt 48 dp) breit. Ab 412 dp (s = 2,29) gibt es das nicht. Kleine
+/// Displays sind kein Zielfall (D28 Nachtrag 4, Regel 8).
+const Map<String, double> _bekannt = {
+  'sternbild|R3|360x640 (s=2,0)': 46.0,
+  'sternbild|R3|360x800 (s=2,0)': 46.0,
+  'sternbild|R4|360x640 (s=2,0)': 46.0,
+  'sternbild|R4|360x800 (s=2,0)': 46.0,
+  'sternbild|R5|360x640 (s=2,0)': 46.0,
+  'sternbild|R5|360x800 (s=2,0)': 46.0,
+  'sternbild|R6|360x640 (s=2,0)': 46.0,
+  'sternbild|R6|360x800 (s=2,0)': 46.0,
+};
 
 /// Bekannte Pergament-Überläufe (HUD/Knöpfe überdeckt): Schlüssel wie oben →
 /// Überlauf in dp (aufgerundet). Gleiche Regeln wie [_bekannt].
