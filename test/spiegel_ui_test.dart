@@ -1,11 +1,14 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/audio/sprach_regeln.dart';
 import 'package:dreamfall/audio/sprache.dart';
 import 'package:dreamfall/core/hilfe.dart';
 import 'package:dreamfall/minigames/spiegel.dart';
+import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/ui/barrierefrei.dart';
+import 'package:dreamfall/ui/minigames/aufsetz_flaeche.dart';
 import 'package:dreamfall/ui/minigames/minigame_screen.dart';
 import 'package:dreamfall/ui/minigames/minigame_view.dart';
 import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
@@ -180,6 +183,38 @@ Future<void> _hilfeBisGeloest(WidgetTester tester, SpiegelPuzzle p) async {
   for (var i = 0; i < 400 && !p.solved; i++) {
     await tester.pump(const Duration(milliseconds: 20));
   }
+}
+
+/// Wie [_hilfeBisGeloest], hört aber auf, sobald der Begleiter da ist
+/// (`helperStart` gesetzt): die Zeit, in der die Hilfe noch nichts getan hat.
+Future<void> _hilfeBisBegleiter(
+  WidgetTester tester,
+  double? Function() helperStart,
+) async {
+  await tester.tap(find.byKey(const ValueKey('hilfe')));
+  await tester.pump(const Duration(milliseconds: 50));
+  await _atmen(tester);
+  final flaeche = find.byKey(const ValueKey('atem-flaeche'));
+  final g = await tester.startGesture(tester.getCenter(flaeche));
+  await tester.pump(const Duration(milliseconds: 2600));
+  await g.up();
+  for (var i = 0; i < 300 && helperStart() == null; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
+/// Zeichnet [a] und liest ein Pixel-Bild 128 × 266 zurück.
+Future<List<int>> _spiegelBild(WidgetTester tester, SpiegelAnsicht a) async {
+  return (await tester.runAsync(() async {
+    final rec = ui.PictureRecorder();
+    final g = Px(ui.Canvas(rec));
+    zeichneSpiegel(g, a);
+    g.flush();
+    final img = await rec.endRecording().toImage(128, 266);
+    final d = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    return d!.buffer.asUint8List().toList();
+  }))!;
 }
 
 void main() {
@@ -357,6 +392,39 @@ void main() {
       expect(audio.played, isNot(contains(Sound.wrong)));
     });
 
+    testWidgets('RN2-02: die Welle läuft von oben nach unten (Reihe 1 blitzt '
+        'zuerst, die letzte Reihe zuletzt)', (tester) async {
+      final l = SpiegelLayout(3, 3);
+      final leer = List.filled(9, SpiegelFeld.leer);
+      // Blitz einer leeren Teich-Reihe: Feldmitte in `#fff6c2`.
+      Future<List<bool>> blitzt(double seit) async {
+        final px = await _spiegelBild(
+          tester,
+          SpiegelAnsicht(
+            layout: l,
+            vorlage: leer,
+            teich: leer,
+            welleSeit: seit,
+          ),
+        );
+        return [
+          for (var reihe = 0; reihe < 3; reihe++)
+            () {
+              final r = l.teichFeld(reihe * 3 + 1);
+              final x = (r.left + r.width / 2).floor();
+              final y = (r.top + r.height / 2).floor();
+              final i = (y * 128 + x) * 4;
+              return ((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]) == 0xfff6c2;
+            }(),
+        ];
+      }
+
+      expect(await blitzt(0.04), [true, false, false], reason: 'Anfang');
+      expect(await blitzt(0.25), [false, true, false], reason: 'Mitte');
+      expect(await blitzt(0.46), [false, false, true], reason: 'Ende');
+      expect(await blitzt(0.6), [false, false, false], reason: 'danach');
+    });
+
     testWidgets('nach dem Lösen tut kein Tipp mehr etwas (Welle läuft)', (
       tester,
     ) async {
@@ -516,6 +584,40 @@ void main() {
       expect(r.st.goldRahmen, isTrue);
       expect(r.st.teichAnsicht, p.teich);
       expect(p.teich, p.aufgabe.loesung);
+      expect(r.hilfeGenutzt, 1);
+    });
+
+    testWidgets('RN2-03: Tipp während der Hilfe tut nichts (kein Feld, kein '
+        'Ton, die Hilfe zählt)', (tester) async {
+      final p = _r0();
+      final r = await _pump(tester, p);
+      await _hilfeBisBegleiter(tester, () => r.st.helperStart);
+      expect(r.st.helperStart, isNotNull, reason: 'Begleiter ist da');
+      audio.played.clear();
+      final tipps = p.tipps;
+      final teich = p.teich;
+      // Ein echter Tipp trifft die Sperrschicht der Hilfe; hier zusätzlich das
+      // Aufsetz-Ereignis der Fläche direkt (die Sperre in `_tippe` selbst).
+      for (final i in [0, 4]) {
+        await r.tipp(i);
+        tester
+            .widget<AufsetzFlaeche>(
+              find.descendant(
+                of: r.feld(i),
+                matching: find.byType(AufsetzFlaeche),
+              ),
+            )
+            .beimAufsetzen();
+        await r.ms(10);
+      }
+      expect(p.tipps, tipps);
+      expect(p.teich, teich);
+      expect(audio.played.where((s) => s == Sound.tap), isEmpty);
+      for (var i = 0; i < 400 && !p.solved; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(p.solved, isTrue);
+      expect(p.mitHilfe, isTrue);
       expect(r.hilfeGenutzt, 1);
     });
 
@@ -765,6 +867,35 @@ void main() {
       await dismissIntro(tester);
       await r.ms(100);
       expect(find.byKey(const ValueKey('spiegel-feld-0')), findsOneWidget);
+    });
+
+    testWidgets('K1: das Erklärbild steht mittig (Vorlage und Teich '
+        'symmetrisch zur Bildmitte x 64)', (tester) async {
+      Future<List<int>> bild(double zeit) async {
+        return (await tester.runAsync(() async {
+          final rec = ui.PictureRecorder();
+          final g = Px(ui.Canvas(rec));
+          zeichneSpiegelErklaerung(g, zeit);
+          g.flush();
+          final img = await rec.endRecording().toImage(128, 266);
+          final d = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+          return d!.buffer.asUint8List().toList();
+        }))!;
+      }
+
+      for (final zeit in [0.0, 0.3, 0.9]) {
+        final px = await bild(zeit);
+        var links = 999, rechts = -1;
+        for (var y = 0; y < 266; y++) {
+          for (var x = 0; x < 128; x++) {
+            if (px[(y * 128 + x) * 4 + 3] == 0) continue;
+            links = min(links, x);
+            rechts = max(rechts, x);
+          }
+        }
+        // Linker Rand (Pixel) und Platz rechts davon sind gleich breit.
+        expect(links, 128 - 1 - rechts, reason: 'Zeit $zeit: Bild mittig');
+      }
     });
   });
 }

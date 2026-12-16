@@ -25,6 +25,7 @@ import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/views_f.dart';
+import 'package:dreamfall/ui/minigames/views_g.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/item_sprites.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -932,14 +933,14 @@ void main() {
       await r.shot('ms2-spiegel-erklaerung');
       final b = await r.rgba();
       final l = layoutVon(r);
-      final vorlage = sr(r, l, 43, 60, 24, 24);
+      final vorlage = sr(r, l, 52, 60, 24, 24);
       expect(b.liegtDrin(vorlage), isTrue);
       expect(
         b.zaehle(vorlage, '#ffd25e'),
         greaterThan(20),
         reason: 'Stern-Feld in der Vorlage 2 × 2',
       );
-      final teich = sr(r, l, 43, 88, 24, 24);
+      final teich = sr(r, l, 52, 88, 24, 24);
       expect(b.liegtDrin(teich), isTrue);
       expect(b.zaehle(teich, '#7fc8f0'), greaterThan(20), reason: 'Teich');
     });
@@ -1026,6 +1027,42 @@ void main() {
       }
     }
 
+    /// Hilfe-Knopf, zwei Atemzüge, dann löst die Hilfe das Rätsel (der
+    /// Begleiter verbindet den Rest).
+    Future<void> loeseDurchHilfe(WidgetTester tester, SternbildPuzzle p) async {
+      await tapKey(tester, 'hilfe');
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      for (var i = 0; i < 2; i++) {
+        final flaeche = find.byKey(const ValueKey('atem-flaeche'));
+        final geste = await tester.startGesture(tester.getCenter(flaeche));
+        await tester.pump(const Duration(milliseconds: 2600));
+        await geste.up();
+        if (i == 0) await tester.pump(const Duration(milliseconds: 2300));
+      }
+      for (var i = 0; i < 400 && !p.solved; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(p.solved, isTrue);
+    }
+
+    /// Läuft in 16-ms-Schritten, bis die Schilder ganz ausgeblendet sind
+    /// (`schildAlpha` 0), und hält dort an. Nach der Hilfe steht das Bild
+    /// danach noch 1 s ohne „Geschafft!“ da (MS2-02: Aufnahme als Beleg
+    /// „kein Schild auf dem Bild“ nur, wenn beides stimmt). Nach dem Tippen
+    /// kommt die Banderole im selben Bild, in dem die Schilder weg sind; dort
+    /// gibt es keine solche Aufnahme.
+    Future<void> bisSchilderWeg(WidgetTester tester) async {
+      final st = tester.state<SternbildViewState>(find.byType(SternbildView));
+      for (var i = 0; i < 200 && st.ansicht.schildAlpha > 0; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(st.ansicht.schildAlpha, 0, reason: 'Schilder ganz weg');
+      expect(st.ansicht.bildAlpha, 1, reason: 'Bild ganz da');
+      expect(st.banner, isNull, reason: 'Banderole noch nicht über dem Bild');
+    }
+
     testWidgets('${d.name}: ms2-sternbild-r0 (R0, Kreisel, Stern 1 und 2 '
         'verbunden, 500 ms nach dem Tipp, Ring auf Stern 1)', (tester) async {
       final p = sternAus(0, SternbildVorlage.kreisel);
@@ -1057,20 +1094,23 @@ void main() {
       );
     });
 
-    testWidgets('${d.name}: ms2-sternbild-r2 (R2, Haus, Zahlen 1–5, '
-        '500 ms nach „Los!“, nichts verbunden)', (tester) async {
+    testWidgets('${d.name}: ms2-sternbild-r2 (R2, Pilz, Zahlen 1–6, '
+        '500 ms nach „Los!“, nichts verbunden; Rang 2 nach Spec 10.5: '
+        '6 Sterne, Mond oder Pilz)', (tester) async {
       final p = sternAus(
         2,
-        SternbildVorlage.haus,
+        SternbildVorlage.pilz,
         regel: SternbildRegel.aufsteigend,
       );
+      expect(p.aufgabe.anzahl, 6);
+      expect(sternbildRaenge[2].vorlagen, contains(SternbildVorlage.pilz));
       final r = await sternStart(tester, p);
       await r.run(31);
       await r.shot('ms2-sternbild-r2');
       final b = await r.rgba();
       probeSternbild(r, b, p, wach: 0);
       // Die Ziffern (Tinte) liegen auf den Schildern.
-      for (var i = 0; i < 5; i++) {
+      for (var i = 0; i < 6; i++) {
         final sf = p.aufgabe.schildFlaeche(i);
         final sr = r.buehnenRect(
           sf.links + 1,
@@ -1084,6 +1124,70 @@ void main() {
           reason: 'Ziffer $i',
         );
       }
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-r4-kumpel (R4, Stern-Kumpel, '
+        'Zahlen 1–10, Stern 1 bis 4 verbunden, Ring auf Stern 1)', (
+      tester,
+    ) async {
+      final p = sternAus(
+        4,
+        SternbildVorlage.sternKumpel,
+        regel: SternbildRegel.aufsteigend,
+      );
+      expect(p.aufgabe.anzahl, 10);
+      expect(sternbildRaenge[4].vorlagen, contains(SternbildVorlage.sternKumpel));
+      final r = await sternStart(tester, p);
+      for (var i = 0; i < 4; i++) {
+        await tapKey(tester, 'stern-$i');
+      }
+      await r.run(31);
+      await r.shot('ms2-sternbild-r4-kumpel');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 4);
+      final s0 = p.aufgabe.sterne[0];
+      final ringStelle = r.buehnenRect(s0.x - 1.0, s0.y - 9.0, 2, 1);
+      expect(
+        b.zaehle(ringStelle, '#1a2d45'),
+        lessThan(ringStelle.width * ringStelle.height),
+        reason: 'Startring',
+      );
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-r1-wuerfel5 (R1, Haus, Würfel 1–5, '
+        'Stern 1 und 2 verbunden: das Schild mit 5 Punkten ist zu sehen)', (
+      tester,
+    ) async {
+      final p = sternAus(1, SternbildVorlage.haus);
+      expect(p.aufgabe.anzahl, 5);
+      expect(p.aufgabe.beschriftungen, [1, 2, 3, 4, 5]);
+      final r = await sternStart(tester, p);
+      await tapKey(tester, 'stern-0');
+      await tapKey(tester, 'stern-1');
+      await r.run(31);
+      await r.shot('ms2-sternbild-r1-wuerfel5');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 2);
+      // Schild 5: fünf Punkte (2 × 2, Tinte) auf dem Pergament.
+      final sf = p.aufgabe.schildFlaeche(4);
+      final sr = r.buehnenRect(
+        sf.links + 1,
+        sf.oben + 1,
+        sf.rechts - sf.links - 2,
+        sf.unten - sf.oben - 2,
+      );
+      final s3 = p.aufgabe.schildFlaeche(2);
+      final sr3 = r.buehnenRect(
+        s3.links + 1,
+        s3.oben + 1,
+        s3.rechts - s3.links - 2,
+        s3.unten - s3.oben - 2,
+      );
+      expect(
+        b.zaehle(sr, '#2b1c12'),
+        greaterThan(b.zaehle(sr3, '#2b1c12')),
+        reason: 'Schild 5 trägt mehr Punkte als Schild 3',
+      );
     });
 
     testWidgets('${d.name}: ms2-sternbild-r5 (R5, Schaf, Zahlen 2–16, '
@@ -1112,8 +1216,9 @@ void main() {
       );
     });
 
-    testWidgets('${d.name}: ms2-sternbild-geloest (R5, Schaf, 850 ms nach '
-        'dem letzten Tipp: Bild fast ganz da, Schilder fast weg, Funkeln)', (
+    testWidgets('${d.name}: ms2-sternbild-geloest (R5, Schaf, 2 Sterne getippt, '
+        'die Hilfe löst den Rest: Bild ganz da, Schilder ganz weg, Funkeln, '
+        'noch ohne „Geschafft!“)', (
       tester,
     ) async {
       final p = sternAus(
@@ -1124,17 +1229,18 @@ void main() {
         ring: false,
       );
       final r = await sternStart(tester, p);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 2; i++) {
         await tapKey(tester, 'stern-$i');
       }
-      expect(p.solved, isTrue);
-      // Das Bild beginnt nach 0,3 s (Schlusslinie) und ist 600 ms später
-      // ganz da; dann erscheint „Geschafft!“ über dem Himmel. 850 ms: Bild
-      // zu 90 %, Banderole noch nicht da.
-      await r.run(52);
-      expect(find.text('Geschafft!'), findsNothing);
+      // MS2-02: Bei 850 ms nach dem letzten Tipp waren die Schilder noch zu
+      // 6 % sichtbar, bei 900 ms sind sie weg, aber dann liegt „Geschafft!“
+      // schon über dem Bild. Nach der Hilfe steht das Bild 1 s ohne
+      // Banderole da: dort gilt „Schilder ganz weg, Bild ganz da“.
+      await loeseDurchHilfe(tester, p);
+      await bisSchilderWeg(tester);
       await r.shot('ms2-sternbild-geloest');
       final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 8, schilder: false);
       final himmel = r.buehnenRect(12, 56, 104, 158);
       expect(b.liegtDrin(himmel), isTrue);
       // Das Schaf liegt im Himmel; sein Rechteck ist kein reiner Himmel mehr.
@@ -1164,6 +1270,37 @@ void main() {
         b.zaehle(r.buehnenRect(14, 58, 100, 154), '#ffffff'),
         greaterThan(0),
       );
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-mond-geloest (R2, Mond, offenes '
+        'Bild: keine Schlusslinie, Hilfe hat gelöst, Schilder ganz weg)', (
+      tester,
+    ) async {
+      final p = sternAus(
+        2,
+        SternbildVorlage.mond,
+        regel: SternbildRegel.aufsteigend,
+      );
+      expect(p.aufgabe.geschlossen, isFalse);
+      final r = await sternStart(tester, p);
+      for (var i = 0; i < 2; i++) {
+        await tapKey(tester, 'stern-$i');
+      }
+      await loeseDurchHilfe(tester, p);
+      await bisSchilderWeg(tester);
+      await r.shot('ms2-sternbild-mond-geloest');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 6, schilder: false);
+      // Keine Linie vom letzten zum ersten Stern (Mitte der Strecke, ein
+      // Stück neben dem Bild: nur Himmel).
+      final s0 = p.aufgabe.sterne[0], s5 = p.aufgabe.sterne[5];
+      final mitte = r.buehnenRect(
+        (s0.x + s5.x) / 2 - 1,
+        (s0.y + s5.y) / 2 - 1,
+        2,
+        2,
+      );
+      expect(b.zaehle(mitte, '#ffd25e'), 0, reason: 'keine Schlusslinie');
     });
 
     testWidgets('${d.name}: ms2-sternbild-hilfe (R0, Hilfe: alles '

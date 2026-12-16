@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/sternbild.dart';
+import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Sternbild, Logik (ux-spec 10.3, 10.5; MG2-0-15, MG2-3-01 bis -10).
@@ -146,7 +147,85 @@ List<String> _pruefe(SternbildAufgabe a, int rang) {
   return p;
 }
 
+
+/// Wie viele Verbindungslinien einer Aufgabe das gezeichnete Lösungsbild
+/// berühren oder kreuzen: Jedes deckende Pixel des Sprites (ganzzahlig
+/// vergrößert, bei Spiegelung wie `zeichneSternbild` gedreht) ist ein
+/// Quadrat; die Linie ist 2 px breit, also zählt ein Quadrat, das die Mitte
+/// der Linie auf 1 px Abstand erreicht. (S1: Das Bild liegt über den Linien.)
+int _linienAmBild(SternbildAufgabe a) {
+  final (ex, ey) = sternbildBildEcke(a);
+  final sp = a.bild.sprite;
+  final f = a.bild.faktor;
+  final quadrate = <SternRechteck>[];
+  for (var y = 0; y < sp.rows.length; y++) {
+    for (var x = 0; x < sp.rows[y].length; x++) {
+      if (!sp.pal.containsKey(sp.rows[y][x])) continue;
+      final sx = a.gespiegelt ? sp.width - 1 - x : x;
+      final l = ex + sx * f - 1.0, o = ey + y * f - 1.0;
+      quadrate.add(SternRechteck(l, o, l + f + 2, o + f + 2));
+    }
+  }
+  var n = 0;
+  for (final (i, j) in a.linien) {
+    final p = a.sterne[i], q = a.sterne[j];
+    if (quadrate.any(
+      (r) => r.schneidetStrecke(p.x + 0.0, p.y + 0.0, q.x + 0.0, q.y + 0.0),
+    )) {
+      n++;
+    }
+  }
+  return n;
+}
+
 void main() {
+
+  group('Lösungsbild und Linien (S1)', () {
+    // Berührte Linien je Vorlage, soweit sie nicht 0 sind: Diese sieben
+    // Bilder liegen heute auf ihrer eigenen Umrisslinie (Kreisel, Haus, Schaf,
+    // Schaf groß und Hase berühren keine). Die Zahl hält den Stand fest; ux
+    // hat diese sieben nicht einzeln angesehen. Wird ein Wert kleiner oder
+    // kommt eine Vorlage hinzu, schlägt der Test an.
+    const bekannt = {
+      'drachen': 3,
+      'fisch': 1,
+      'partyhut': 4,
+      'mond': 2,
+      'pilz': 2,
+      'ente': 4,
+      'sternKumpel': 4,
+    };
+
+    test('Lösungsbild schneidet keine Linie: alle 12 Vorlagen, auch '
+        'gespiegelt; die sieben bekannten Ausnahmen mit festem Wert', () {
+      final namen = {for (final v in SternbildVorlage.values) v.name};
+      expect(bekannt.keys.toSet().difference(namen), isEmpty);
+      for (final v in SternbildVorlage.values) {
+        for (final gespiegelt in [false, true]) {
+          final a = _bau(
+            v: v,
+            spiegeln: gespiegelt,
+            regel: SternbildRegel.aufsteigend,
+          );
+          expect(
+            _linienAmBild(a),
+            bekannt[v.name] ?? 0,
+            reason: '${v.name} gespiegelt=$gespiegelt',
+          );
+        }
+      }
+    });
+
+    test('Kreisel ist die Raute aus dem freigegebenen Mockup', () {
+      expect(SternbildVorlage.kreisel.punkte, [
+        (0, -44),
+        (32, 0),
+        (0, 44),
+        (-32, 0),
+      ]);
+    });
+  });
+
   group('12 Vorlagen (ux-spec 10.3 „Bilder“, MG2-3-10)', () {
     test('genau 12, Namen und Punktzahlen wie in der Spec', () {
       expect(SternbildVorlage.values.map((v) => v.name), _namen);

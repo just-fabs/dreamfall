@@ -43,7 +43,10 @@ const _mind = 48.0;
 /// weniger als 24 px in einer Achse auseinander liegen, teilen sich die
 /// Trefferfläche in der Mitte; eine Fläche ist dann 23 statt 24 Bühnen-px
 /// (46 statt 48 dp) breit. Ab 412 dp (s = 2,29) gibt es das nicht. Kleine
-/// Displays sind kein Zielfall (D28 Nachtrag 4, Regel 8).
+/// Displays sind kein Zielfall (D28 Nachtrag 4, Regel 8). Die Werte hier sind
+/// die der gezogenen Aufgaben (Seed 1: Ente/Schaf, 46 dp); den echten
+/// Kleinstwert über alle 12 Vorlagen (Stern-Kumpel 44 dp bei 360 dp) hält
+/// `sternbild_ui_test` („MS2-01“) fest.
 const Map<String, double> _bekannt = {
   'sternbild|R3|360x640 (s=2,0)': 46.0,
   'sternbild|R3|360x800 (s=2,0)': 46.0,

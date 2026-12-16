@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:dreamfall/audio/sfx.dart';
@@ -8,6 +9,7 @@ import 'package:dreamfall/minigames/sternbild.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/puzzle_sprites.dart';
 import 'package:dreamfall/ui/barrierefrei.dart';
+import 'package:dreamfall/ui/minigames/aufsetz_flaeche.dart';
 import 'package:dreamfall/ui/minigames/minigame_screen.dart';
 import 'package:dreamfall/ui/minigames/minigame_view.dart';
 import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
@@ -182,6 +184,24 @@ Future<void> _hilfeBisGeloest(WidgetTester tester, SternbildPuzzle p) async {
   for (var i = 0; i < 400 && !p.solved; i++) {
     await tester.pump(const Duration(milliseconds: 20));
   }
+}
+
+/// Wie [_hilfeBisGeloest], hört aber auf, sobald der Begleiter da ist.
+Future<void> _hilfeBisBegleiter(
+  WidgetTester tester,
+  double? Function() helperStart,
+) async {
+  await tester.tap(find.byKey(const ValueKey('hilfe')));
+  await tester.pump(const Duration(milliseconds: 50));
+  await _atmen(tester);
+  final flaeche = find.byKey(const ValueKey('atem-flaeche'));
+  final g = await tester.startGesture(tester.getCenter(flaeche));
+  await tester.pump(const Duration(milliseconds: 2600));
+  await g.up();
+  for (var i = 0; i < 300 && helperStart() == null; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pump(const Duration(milliseconds: 100));
 }
 
 /// Zeichnet [v] und liest ein Pixel-Bild 128 × 266 zurück (Bühnen-Pixel).
@@ -686,6 +706,40 @@ void main() {
       expect(r.geloest, 1);
     });
 
+    testWidgets('RN2-03: Tipp während der Hilfe tut nichts (kein Stern, '
+        'kein Ton)', (tester) async {
+      final p = _r0();
+      final r = await _pump(tester, p);
+      await _hilfeBisBegleiter(tester, () => r.st.helperStart);
+      expect(r.st.helperStart, isNotNull, reason: 'Begleiter ist da');
+      audio.played.clear();
+      expect(p.naechster, 0);
+      // Echter Tipp (trifft die Sperrschicht der Hilfe) und das Aufsetz-
+      // Ereignis der Fläche direkt (die Sperre in `_tippe` selbst).
+      for (final i in [0, 2]) {
+        // 0 ist der richtige nächste Stern, 2 ein falscher.
+        await r.tipp(i);
+        tester
+            .widget<AufsetzFlaeche>(
+              find.descendant(
+                of: r.stern(i),
+                matching: find.byType(AufsetzFlaeche),
+              ),
+            )
+            .beimAufsetzen();
+        await r.ms(10);
+      }
+      expect(p.naechster, 0);
+      expect(r.st.erreicht.whereType<double>(), isEmpty);
+      expect(audio.played, isEmpty);
+      for (var i = 0; i < 400 && !p.solved; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(p.solved, isTrue);
+      expect(p.mitHilfe, isTrue);
+      expect(r.hilfeGenutzt, 1);
+    });
+
     testWidgets('Hilfe auf dem frischen Himmel verbindet alle Sterne', (
       tester,
     ) async {
@@ -816,6 +870,63 @@ void main() {
     }
   });
 
+  group('Trefferflächen aller 12 Vorlagen in dp (MS2-01)', () {
+    /// Kleinste Seite aller Trefferflächen einer Aufgabe in dp (Fenster dp =
+    /// Pixel, Maßstab [s] = Pixelbreite / 168 / dpr, siehe Spec 10.0).
+    Future<double> kleinste(
+      WidgetTester tester,
+      SternbildVorlage v,
+      double s, {
+      bool gespiegelt = false,
+    }) async {
+      final p = SternbildPuzzle.ausAufgabe(
+        2,
+        _bau(v: v, regel: SternbildRegel.aufsteigend, spiegeln: gespiegelt),
+      );
+      final r = await _pump(tester, p, s: s);
+      var klein = double.infinity;
+      for (var i = 0; i < p.aufgabe.anzahl; i++) {
+        final tr = r.buehne(r.stern(i));
+        klein = min(klein, min(tr.width, tr.height) * s);
+      }
+      await tester.pumpWidget(const SizedBox());
+      return klein;
+    }
+
+    testWidgets('MS2-01: bei 412 dp (Maßstab 2,29) ist jede Trefferfläche '
+        'jeder der 12 Vorlagen mindestens 48 dp, auch gespiegelt', (
+      tester,
+    ) async {
+      for (final v in SternbildVorlage.values) {
+        for (final g in [false, true]) {
+          final k = await kleinste(tester, v, 6 / 2.625, gespiegelt: g);
+          expect(k, greaterThanOrEqualTo(47.9), reason: '${v.name} $g: $k dp');
+        }
+      }
+    });
+
+    testWidgets('MS2-01: bei 360 dp (Maßstab 2,0) bleiben vier bekannte '
+        'Ausnahmen unter 48 dp, mit ihrem echten Kleinstwert', (tester) async {
+      // Zwei Sterne, deren Mitten in einer Achse weniger als 24 px (Stern-Kumpel
+      // 22 px) auseinander liegen, teilen sich die Fläche in der Mitte. 360 dp
+      // ist kein Zielfall (D28 Nachtrag 4, Regel 8).
+      const bekannt = {
+        'sternKumpel': 44.0,
+        'ente': 46.0,
+        'schaf': 46.0,
+        'schafGross': 46.0,
+      };
+      for (final v in SternbildVorlage.values) {
+        final k = await kleinste(tester, v, 2.0);
+        if (bekannt.containsKey(v.name)) {
+          expect(k, closeTo(bekannt[v.name]!, 0.05), reason: v.name);
+        } else {
+          expect(k, greaterThanOrEqualTo(47.9), reason: '${v.name}: $k dp');
+        }
+      }
+    });
+  });
+
   group('Trefferflächen überlappen nicht (MG2-3-04)', () {
     testWidgets('alle 12 Vorlagen, Maßstab 2,0 / 2,29 / 3,0: keine zwei '
         'Flächen überlappen, jede enthält ihren Stern', (tester) async {
@@ -832,11 +943,10 @@ void main() {
           for (var i = 0; i < f.length; i++) {
             final st = p.aufgabe.sterne[i];
             expect(f[i].contains(Offset(st.x.toDouble(), st.y.toDouble())), isTrue);
-            // Dicht liegende Sterne (Abstand < 24 px) teilen sich die Fläche:
-            // dann sind es knapp unter 48 dp (Abweichung, siehe Summary).
+            // Ab 412 dp (2,29) gibt es keine Fläche unter 48 dp (MS2-01).
             if (s >= 2.29) {
-              expect(f[i].width * s, greaterThanOrEqualTo(40.0), reason: '${v.name} s=$s');
-              expect(f[i].height * s, greaterThanOrEqualTo(40.0), reason: '${v.name} s=$s');
+              expect(f[i].width * s, greaterThanOrEqualTo(47.9), reason: '${v.name} s=$s');
+              expect(f[i].height * s, greaterThanOrEqualTo(47.9), reason: '${v.name} s=$s');
             }
             for (var j = i + 1; j < f.length; j++) {
               final u = f[i].intersect(f[j]);

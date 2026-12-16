@@ -173,12 +173,9 @@ enum SternbildBild {
 /// Verschiebung um ±6 px gilt. [geschlossen]: nach dem letzten Stern läuft
 /// die Linie zum ersten zurück (offene Bilder wie der Mond nicht).
 enum SternbildVorlage {
-  kreisel(SternbildBild.kreisel, true, [
-    (-30, -30),
-    (30, -30),
-    (12, 24),
-    (-12, 24),
-  ]),
+  // Raute wie im freigegebenen Mockup: die breiteste Stelle des Kreisels
+  // liegt auf der breitesten Stelle des Umrisses (S1).
+  kreisel(SternbildBild.kreisel, true, [(0, -44), (32, 0), (0, 44), (-32, 0)]),
   drachen(SternbildBild.drachen, true, [
     (6, -50),
     (32, -10),
@@ -254,7 +251,7 @@ enum SternbildVorlage {
     (36, -18),
     (19, 10),
     (22, 48),
-    (0, 31),
+    (0, 35),
     (-22, 48),
     (-19, 10),
     (-36, -18),

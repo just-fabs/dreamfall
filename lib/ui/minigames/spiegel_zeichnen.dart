@@ -272,12 +272,12 @@ void zeichneSpiegel(Px g, SpiegelAnsicht a) {
   }
 }
 
-/// Erklärbild (ux-spec 10.2): Vorlage 2 × 2 mit Feldern 10 × 10 bei (44, 60),
-/// ein Stern-Feld oben links, Ufer, Teich 2 × 2 darunter; unten links geht
+/// Erklärbild (ux-spec 10.2): Vorlage 2 × 2 mit Feldern 10 × 10 bei (53, 60),
+/// mittig im 128 px breiten Bild (K1; die Spec nannte 44), ein Stern-Feld oben links, Ufer, Teich 2 × 2 darunter; unten links geht
 /// das Feld alle 600 ms an und aus. [zeit] steht bei „Animationen
 /// entfernen“ still (dann ist das Feld an).
 void zeichneSpiegelErklaerung(Px g, double zeit) {
-  const f = 10.0, x0 = 44.0, y0 = 60.0, b = 2 * f + spiegelFuge;
+  const f = 10.0, x0 = 53.0, y0 = 60.0, b = 2 * f + spiegelFuge;
   final an = zeit == 0 || (zeit / 0.6).floor().isEven;
   void raster(double y, bool wasser, List<bool> felder) {
     g.rect(x0 - 1, y, b + 2, b + 2, wasser ? _wasserRand : _holzRand);
