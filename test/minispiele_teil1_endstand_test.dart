@@ -64,14 +64,11 @@ void main() {
       expect(n, greaterThan(1000));
     });
 
-    test('Gegenversuch: Sternbild wirft „noch nicht gebaut“ und steht nicht '
-        'im Topf', () {
+    test('Sternbild hat seit Teil 2, Schritt 3 Logik, aber noch keine '
+        'Oberfläche: createPuzzle liefert ein Rätsel, steht aber nicht im '
+        'Topf', () {
       for (final t in _draussen) {
-        expect(
-          () => createPuzzle(t, 0, Random(1)),
-          throwsA(isA<UnimplementedError>()),
-          reason: t.name,
-        );
+        expect(createPuzzle(t, 0, Random(1)).type, t);
         expect(topfMinigames, isNot(contains(t)));
       }
     });
@@ -115,8 +112,11 @@ void main() {
           await dismissIntro(tester);
           await tester.pump(const Duration(milliseconds: 300));
           expect(find.byKey(const ValueKey('pergament')), findsOneWidget);
-          expect(find.text(t.label), findsWidgets,
-              reason: '${t.name} R$rang: Banderole');
+          expect(
+            find.text(t.label),
+            findsWidgets,
+            reason: '${t.name} R$rang: Banderole',
+          );
           expect(tester.takeException(), isNull, reason: '${t.name} R$rang');
           angezeigt++;
         }
@@ -127,34 +127,39 @@ void main() {
   });
 
   group('Pläne (Regel 1: kein Spiel außerhalb des Topfs im Plan)', () {
-    test('sternbild steht in keinem Plan: Alter 4–9 × 16 Level '
-        '× 200 mischSeed × Durchlauf 0–3 × neueSpieleAb leer, 1, 5, 13, 16',
-        () {
-      for (var alter = 4; alter <= 9; alter++) {
-        final topf = minigamesFuerAlter(alter);
-        for (var i = 0; i < 200; i++) {
-          for (final d in const [0, 1, 2, 3]) {
-            for (final ab in const <int?>[null, 1, 5, 13, 16]) {
-              for (var level = 1; level <= 16; level++) {
-                final t = LevelPlan.typesForLevel(
-                  level,
-                  2,
-                  alter: alter,
-                  mischSeed: i * 7919 + 13,
-                  durchlauf: d,
-                  neueSpieleAb: ab,
-                );
-                for (final x in t) {
-                  expect(_draussen, isNot(contains(x)),
-                      reason: 'alter=$alter seed=$i d=$d ab=$ab L$level');
-                  expect(topf, contains(x));
+    test(
+      'sternbild steht in keinem Plan: Alter 4–9 × 16 Level '
+      '× 200 mischSeed × Durchlauf 0–3 × neueSpieleAb leer, 1, 5, 13, 16',
+      () {
+        for (var alter = 4; alter <= 9; alter++) {
+          final topf = minigamesFuerAlter(alter);
+          for (var i = 0; i < 200; i++) {
+            for (final d in const [0, 1, 2, 3]) {
+              for (final ab in const <int?>[null, 1, 5, 13, 16]) {
+                for (var level = 1; level <= 16; level++) {
+                  final t = LevelPlan.typesForLevel(
+                    level,
+                    2,
+                    alter: alter,
+                    mischSeed: i * 7919 + 13,
+                    durchlauf: d,
+                    neueSpieleAb: ab,
+                  );
+                  for (final x in t) {
+                    expect(
+                      _draussen,
+                      isNot(contains(x)),
+                      reason: 'alter=$alter seed=$i d=$d ab=$ab L$level',
+                    );
+                    expect(topf, contains(x));
+                  }
                 }
               }
             }
           }
         }
-      }
-    });
+      },
+    );
 
     test('sternbild steht in keinem fertigen Level-Plan '
         '(LevelPlan.generate, Level 1–16, Alter 4–9)', () {
@@ -168,8 +173,11 @@ void main() {
             neueSpieleAb: 1,
           );
           for (final x in plan.puzzleTypes) {
-            expect(_draussen, isNot(contains(x)),
-                reason: 'Alter $alter Level $level');
+            expect(
+              _draussen,
+              isNot(contains(x)),
+              reason: 'Alter $alter Level $level',
+            );
             expect(minigamesFuerAlter(alter), contains(x));
           }
         }

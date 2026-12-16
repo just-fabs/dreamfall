@@ -94,36 +94,39 @@ void main() {
           }
         }
         for (final e in gezogen.entries) {
-          expect(e.value, greaterThanOrEqualTo(1),
-              reason: 'Alter $alter: ${e.key.name} kommt vor');
+          expect(
+            e.value,
+            greaterThanOrEqualTo(1),
+            reason: 'Alter $alter: ${e.key.name} kommt vor',
+          );
         }
       }
     });
 
-    test('jedes Spiel des Topfs lässt sich für jedes Alter und Rang erzeugen', () {
-      for (var alter = 4; alter <= 9; alter++) {
-        for (final t in minigamesFuerAlter(alter)) {
-          for (var rang = 0; rang < rangAnzahl; rang++) {
-            expect(createPuzzle(t, rang, Random(1)).type, t);
+    test(
+      'jedes Spiel des Topfs lässt sich für jedes Alter und Rang erzeugen',
+      () {
+        for (var alter = 4; alter <= 9; alter++) {
+          for (final t in minigamesFuerAlter(alter)) {
+            for (var rang = 0; rang < rangAnzahl; rang++) {
+              expect(createPuzzle(t, rang, Random(1)).type, t);
+            }
           }
         }
-      }
-    });
+      },
+    );
 
-    test('createPuzzle für das Spiel außerhalb des Topfs: Sternbild wirft '
-        '„noch nicht gebaut“', () {
+    test('Sternbild: Logik gebaut (Teil 2, Schritt 3), Oberfläche noch nicht '
+        '→ createPuzzle liefert ein Rätsel, steht aber nicht im Topf', () {
       final draussen = _neu.where((t) => !neueSpieleImTopf.contains(t));
       expect(draussen, [MinigameType.sternbild]);
-      expect(
-        () => createPuzzle(MinigameType.sternbild, 0, Random(1)),
-        throwsA(
-          isA<UnimplementedError>().having(
-            (e) => e.toString(),
-            'Text',
-            contains('noch nicht gebaut'),
-          ),
-        ),
-      );
+      for (var rang = 0; rang < rangAnzahl; rang++) {
+        expect(
+          createPuzzle(MinigameType.sternbild, rang, Random(1)).type,
+          MinigameType.sternbild,
+        );
+      }
+      expect(topfMinigames, isNot(contains(MinigameType.sternbild)));
     });
   });
 
@@ -228,58 +231,68 @@ void main() {
       expect(VoiceLine.schattenAha, 'schatten_aha');
     });
 
-    test('wörtlich aus Tabelle 10.6 (Stichprobe der Umbrüche und Sprechtexte)', () {
-      expect(
-        voiceLineText['mg_schatten_s0'],
-        'Wer macht den\nSchatten? Tippe\nauf das Bild!',
-      );
-      expect(
-        voiceLineText['mg_spiegel_s1'],
-        'Oben ist das Bild,\nunten der Teich.\nMach das Spiegel-\nbild im Wasser!',
-      );
-      expect(
-        tsv['mg_spiegel_s1']![2],
-        'Oben ist das Bild, unten der Teich. Mach das Spiegelbild im Wasser!',
-      );
-      expect(
-        tsv['mg_sternbild_s2']![2],
-        'Welche Zahl kommt als Nächstes? Mal in Zweierschritten, mal rückwärts!',
-      );
-      expect(voiceLineText['mg_wasPasstNicht_kurz'], 'Was passt nicht?');
-      expect(voiceLineText['schatten_aha'], 'Siehst du? Es war\nnur ein Schatten!');
-    });
+    test(
+      'wörtlich aus Tabelle 10.6 (Stichprobe der Umbrüche und Sprechtexte)',
+      () {
+        expect(
+          voiceLineText['mg_schatten_s0'],
+          'Wer macht den\nSchatten? Tippe\nauf das Bild!',
+        );
+        expect(
+          voiceLineText['mg_spiegel_s1'],
+          'Oben ist das Bild,\nunten der Teich.\nMach das Spiegel-\nbild im Wasser!',
+        );
+        expect(
+          tsv['mg_spiegel_s1']![2],
+          'Oben ist das Bild, unten der Teich. Mach das Spiegelbild im Wasser!',
+        );
+        expect(
+          tsv['mg_sternbild_s2']![2],
+          'Welche Zahl kommt als Nächstes? Mal in Zweierschritten, mal rückwärts!',
+        );
+        expect(voiceLineText['mg_wasPasstNicht_kurz'], 'Was passt nicht?');
+        expect(
+          voiceLineText['schatten_aha'],
+          'Siehst du? Es war\nnur ein Schatten!',
+        );
+      },
+    );
   });
 
   group('Altes Profil (12 Einträge)', () {
-    test('lädt, die 12 alten Ränge und Zähler bleiben, neue bekommen Startrang/0', () {
-      final basis = testProfil(alter: 8);
-      final alt = jsonDecode(jsonEncode(basis.toJson())) as Map<String, Object?>;
-      final schw = alt['schwierigkeit']! as Map;
-      final erkl = alt['erklaerungen']! as Map;
-      for (final t in _neu) {
-        schw.remove(t.name);
-        erkl.remove(t.name);
-      }
-      // Ungewöhnliche Werte, damit Verwechslungen auffallen.
-      for (var i = 0; i < _alt.length; i++) {
-        schw[_alt[i].name] = i % 7;
-        erkl[_alt[i].name] = i + 1;
-      }
-      expect(schw.length, 12);
-      expect(erkl.length, 12);
+    test(
+      'lädt, die 12 alten Ränge und Zähler bleiben, neue bekommen Startrang/0',
+      () {
+        final basis = testProfil(alter: 8);
+        final alt =
+            jsonDecode(jsonEncode(basis.toJson())) as Map<String, Object?>;
+        final schw = alt['schwierigkeit']! as Map;
+        final erkl = alt['erklaerungen']! as Map;
+        for (final t in _neu) {
+          schw.remove(t.name);
+          erkl.remove(t.name);
+        }
+        // Ungewöhnliche Werte, damit Verwechslungen auffallen.
+        for (var i = 0; i < _alt.length; i++) {
+          schw[_alt[i].name] = i % 7;
+          erkl[_alt[i].name] = i + 1;
+        }
+        expect(schw.length, 12);
+        expect(erkl.length, 12);
 
-      final p = Profil.fromJson(alt);
-      for (var i = 0; i < _alt.length; i++) {
-        expect(p.schwierigkeit[_alt[i]], i % 7, reason: _alt[i].name);
-        expect(p.erklaerungen[_alt[i]], i + 1, reason: _alt[i].name);
-      }
-      for (final t in _neu) {
-        expect(p.schwierigkeit[t], startRang(t, 8), reason: t.name);
-        expect(p.erklaerungen[t], 0, reason: t.name);
-      }
-      expect(p.schwierigkeit.length, 16);
-      expect(p.erklaerungen.length, 16);
-      expect(profilSchemaVersion, 4);
-    });
+        final p = Profil.fromJson(alt);
+        for (var i = 0; i < _alt.length; i++) {
+          expect(p.schwierigkeit[_alt[i]], i % 7, reason: _alt[i].name);
+          expect(p.erklaerungen[_alt[i]], i + 1, reason: _alt[i].name);
+        }
+        for (final t in _neu) {
+          expect(p.schwierigkeit[t], startRang(t, 8), reason: t.name);
+          expect(p.erklaerungen[t], 0, reason: t.name);
+        }
+        expect(p.schwierigkeit.length, 16);
+        expect(p.erklaerungen.length, 16);
+        expect(profilSchemaVersion, 4);
+      },
+    );
   });
 }
