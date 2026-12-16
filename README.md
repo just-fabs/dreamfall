@@ -19,6 +19,19 @@ flutter test
 Anforderungen: Flutter SDK (Version siehe `pubspec.yaml`), Android Toolchain.
 Integration nur per Pull Request; GitHub Actions (`.github/workflows/ci.yml`) prüft Analyze, Tests, Screenshot-Tests und baut die signierte Release-APK.
 
+## Sprachclips
+
+Die 227 vorproduzierten Sprachclips (`assets/voice/*.mp3`, Stimme de-DE-KatjaNeural) liegen **nicht im Repo** (per `.gitignore` ausgeschlossen). Erzeugen:
+
+```bash
+pip install edge-tts      # braucht Internet
+# ffmpeg muss im PATH sein
+python3 tool/make_voice.py          # erzeugt fehlende/geänderte Clips
+python3 tool/check_voice.py         # prüft Anzahl, Format, Lautheit
+```
+
+Ohne diese Clips schlagen `test/voice_dateien_test.dart` und weitere Tests fehl. Der CI-Bau erzeugt und prüft die Clips selbst, bevor Tests und APK-Bau laufen.
+
 ## Lizenzen
 
 - Schrift „Press Start 2P“ von CodeMan38, [SIL Open Font License 1.1](assets/fonts/OFL.txt) (`assets/fonts/`).

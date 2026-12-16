@@ -32,6 +32,18 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      # Die Sprachclips liegen nicht im Repo (assets/voice/*.mp3 ignoriert) und werden hier erzeugt.
+      # make_voice.py erzeugt jede fehlende Datei; check_voice.py ist rot, wenn Clips fehlen oder
+      # Format/Lautheit nicht stimmen.
+      - name: Sprachclips erzeugen und prüfen
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m pip install edge-tts==7.3.1
+          python3 tool/make_voice.py
+          python3 tool/check_voice.py
+
       # Review R1-17: Screenshot-Tests laufen hier bewusst NICHT mit (eigener Schritt darunter).
       # Testergebnisse landen als Artefakt, damit sie sich belegen lassen.
       - name: Test

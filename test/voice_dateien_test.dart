@@ -30,6 +30,8 @@ void main() {
         .listSync()
         .whereType<File>()
         .map((f) => f.uri.pathSegments.last)
+        // .gitkeep hält den Ordner im Repo, die MP3s entstehen im Bau.
+        .where((n) => n != '.gitkeep')
         .toSet();
     expect(vorhanden.difference(erwartet), isEmpty);
     expect(erwartet.difference(vorhanden), isEmpty);
