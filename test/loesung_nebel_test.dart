@@ -10,6 +10,7 @@ import 'package:dreamfall/maze/maze.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/spiegel.dart';
+import 'package:dreamfall/minigames/sternbild.dart';
 import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -98,6 +99,11 @@ void main() {
             await tapper.tapKey(tester, 'spiegel-feld-$i');
           }
         }
+      case SternbildPuzzle s:
+        // Sterne der Reihe nach; nicht auf das Bild warten.
+        for (var i = 0; i < s.aufgabe.anzahl; i++) {
+          await tapper.tapKey(tester, 'stern-$i');
+        }
       case WasPasstNichtPuzzle w:
         for (var n = 0; !w.solved; n++) {
           expect(n, lessThan(3));
@@ -152,6 +158,7 @@ void main() {
     for (final type in [
       MinigameType.schatten,
       MinigameType.spiegel,
+      MinigameType.sternbild,
       MinigameType.wasPasstNicht,
       MinigameType.rechnen,
     ]) {
@@ -187,6 +194,7 @@ void main() {
     for (final type in [
       MinigameType.schatten,
       MinigameType.spiegel,
+      MinigameType.sternbild,
       MinigameType.wasPasstNicht,
       MinigameType.rechnen,
     ]) {
@@ -216,6 +224,7 @@ void main() {
     for (final type in [
       MinigameType.schatten,
       MinigameType.spiegel,
+      MinigameType.sternbild,
       MinigameType.rechnen,
     ]) {
       testWidgets('${type.label}: offen, Zeit läuft ab', (tester) async {
@@ -334,6 +343,7 @@ void main() {
       MinigameType.wasPasstNicht,
       MinigameType.schatten,
       MinigameType.spiegel,
+      MinigameType.sternbild,
     ]) {
       testWidgets('${type.label}: Karte 6 s in der Lösungs-Pause', (
         tester,
@@ -366,6 +376,8 @@ void main() {
       (MinigameType.rechnen, 10.0),
       (MinigameType.spiegel, 0.3),
       (MinigameType.spiegel, 10.0),
+      (MinigameType.sternbild, 0.3),
+      (MinigameType.sternbild, 10.0),
     ]) {
       testWidgets('${type.label}: Begleiter hilft, Zurück, Karte $sekunden s', (tester) async {
         final (g, _) = await start(tester);
@@ -400,6 +412,8 @@ void main() {
       (MinigameType.rechnen, 10.0),
       (MinigameType.spiegel, 0.3),
       (MinigameType.spiegel, 10.0),
+      (MinigameType.sternbild, 0.3),
+      (MinigameType.sternbild, 10.0),
     ]) {
       testWidgets('${type.label}: Zurück in der Atemübung, Karte $sekunden s', (tester) async {
         final (g, _) = await start(tester);
@@ -448,6 +462,59 @@ void main() {
       g.weiterTraeumen();
       expect(g.session.paused, isFalse, reason: 'Atem-Ende gilt jetzt');
     });
+
+    testWidgets('Atem-Pause im HUD endet hinter der Pause-Karte (RN1-08)', (
+      tester,
+    ) async {
+      // `endBreathPause` (HUD-Knopf „Atmen“) läuft über `_uhr`: Ist die
+      // Karte offen, steht die Uhr weiter und gilt erst nach „Weiter
+      // träumen“.
+      final (g, _) = await start(tester);
+      g.session.started = true;
+      expect(g.canBreathPause, isTrue);
+      g.startBreathPause();
+      expect(g.session.paused, isTrue, reason: 'Atem-Pause hält an');
+      g.pausieren();
+      g.endBreathPause();
+      expect(g.session.paused, isTrue, reason: 'Karte offen: Uhr steht');
+      final e = g.session.fog.elapsed;
+      await _pumpe(tester, 1);
+      expect(g.session.fog.elapsed, e, reason: 'Nebel steht hinter Karte');
+      g.weiterTraeumen();
+      expect(g.session.paused, isFalse, reason: 'Atem-Ende gilt jetzt');
+      await spielLaeuft(tester, g);
+    });
+
+    for (final sekunden in [0.3, 10.0]) {
+      testWidgets('Rätsel scheitert hinter der Pause-Karte, Karte '
+          '$sekunden s (RN1-09)', (tester) async {
+        // `puzzleFailed` gibt die Uhr über `_uhr` frei und öffnet ein neues
+        // Rätsel. Hinter der Karte bleibt die Uhr stehen; danach steht sie
+        // wegen der Erklärung des neuen Rätsels, nach „Los!“ läuft sie.
+        final (g, _) = await start(tester);
+        final p = await oeffnen(tester, g, MinigameType.rechnen);
+        expect(g.session.paused, isFalse, reason: 'Rätsel läuft');
+        g.pausieren();
+        g.puzzleFailed();
+        await _pumpe(tester, sekunden);
+        expect(g.pausiert, isTrue);
+        expect(g.session.paused, isTrue, reason: 'Karte offen: Uhr steht');
+        final neu = g.currentPuzzle;
+        expect(neu, isNotNull, reason: 'neues Rätsel derselben Art');
+        expect(neu, isNot(same(p)));
+        final e = g.session.fog.elapsed;
+        await _pumpe(tester, 1);
+        expect(g.session.fog.elapsed, e, reason: 'Nebel steht hinter Karte');
+        g.weiterTraeumen();
+        await _pumpe(tester, 0.5);
+        await tapper.dismissIntro(tester);
+        await _pumpe(tester, 0.3);
+        expect(g.session.paused, isFalse, reason: 'Rätsel läuft wieder');
+        final vorher = g.session.fog.elapsed;
+        await _pumpe(tester, 1);
+        expect(g.session.fog.elapsed, greaterThan(vorher + 0.9));
+      });
+    }
 
     testWidgets('Karte offen und App-Wechsel (Lösungs-Pause)', (tester) async {
       final (g, _) = await start(tester);

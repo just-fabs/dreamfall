@@ -108,8 +108,6 @@ Puzzle createPuzzle(MinigameType type, int rang, Random rng) {
     MinigameType.schatten => SchattenPuzzle.generate(r, rng),
     MinigameType.wasPasstNicht => WasPasstNichtPuzzle.generate(r, rng),
     MinigameType.spiegel => SpiegelPuzzle.generate(r, rng),
-    // Logik gebaut (Teil 2, Schritt 3), Oberfläche noch nicht: nicht im Topf
-    // ([neueSpieleImTopf]), also nie erreichbar.
     MinigameType.sternbild => SternbildPuzzle.generate(r, rng),
   };
 }

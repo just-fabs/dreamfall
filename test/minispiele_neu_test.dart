@@ -54,42 +54,23 @@ void main() {
   });
 
   group('Topf', () {
-    test('neueSpieleImTopf: seit Teil 2, Schritt 2 Schattenbilder, '
-        'Spiegelbild und Was passt nicht? (Sternbild noch nicht)', () {
-      expect(neueSpieleImTopf, [
-        MinigameType.schatten,
-        MinigameType.spiegel,
-        MinigameType.wasPasstNicht,
-      ]);
-      expect(topfMinigames, [
-        ...planReihenfolge,
-        MinigameType.schatten,
-        MinigameType.spiegel,
-        MinigameType.wasPasstNicht,
-      ]);
+    test('neueSpieleImTopf: seit Teil 2, Schritt 4 alle vier neuen Spiele', () {
+      expect(neueSpieleImTopf, _neu);
+      expect(topfMinigames, [...planReihenfolge, ..._neu]);
     });
 
-    test('Schattenbilder, Spiegelbild und Was passt nicht? sind im Topf '
-        'jedes Alters, Sternbild nie (auch nicht im Level-Plan 1–16)', () {
-      const drin = [
-        MinigameType.schatten,
-        MinigameType.spiegel,
-        MinigameType.wasPasstNicht,
-      ];
-      final ohne = _neu.where((t) => !drin.contains(t));
+    test('alle vier neuen Spiele sind im Topf jedes Alters und kommen in '
+        'jeder Reise (Level-Plan 1–16) vor', () {
       for (var alter = 4; alter <= 9; alter++) {
         final topf = minigamesFuerAlter(alter);
-        expect(topf.length, anyOf(13, 14, 15), reason: 'Alter $alter');
-        for (final t in drin) {
+        expect(topf.length, anyOf(14, 15, 16), reason: 'Alter $alter');
+        for (final t in _neu) {
           expect(topf, contains(t), reason: 'Alter $alter');
         }
-        for (final t in ohne) {
-          expect(topf, isNot(contains(t)), reason: 'Alter $alter: $t');
-        }
-        final gezogen = {for (final t in drin) t: 0};
+        final gezogen = {for (final t in _neu) t: 0};
         for (var level = 1; level <= 16; level++) {
           for (final t in LevelPlan.typesForLevel(level, 2, alter: alter)) {
-            expect(ohne, isNot(contains(t)), reason: 'L$level, Alter $alter');
+            expect(topf, contains(t), reason: 'L$level, Alter $alter');
             if (gezogen.containsKey(t)) gezogen[t] = gezogen[t]! + 1;
           }
         }
@@ -115,19 +96,6 @@ void main() {
         }
       },
     );
-
-    test('Sternbild: Logik gebaut (Teil 2, Schritt 3), Oberfläche noch nicht '
-        '→ createPuzzle liefert ein Rätsel, steht aber nicht im Topf', () {
-      final draussen = _neu.where((t) => !neueSpieleImTopf.contains(t));
-      expect(draussen, [MinigameType.sternbild]);
-      for (var rang = 0; rang < rangAnzahl; rang++) {
-        expect(
-          createPuzzle(MinigameType.sternbild, rang, Random(1)).type,
-          MinigameType.sternbild,
-        );
-      }
-      expect(topfMinigames, isNot(contains(MinigameType.sternbild)));
-    });
   });
 
   group('Zeitlimits (feste Werte aus ux-spec 10.5)', () {

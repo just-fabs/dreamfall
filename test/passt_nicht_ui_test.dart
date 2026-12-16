@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/messflaechen.dart';
 import 'helpers/puzzle_tapper.dart';
 
 /// Was passt nicht?, Oberfläche (ux-spec 10.4, Karte 7/7): Ablauf mit
@@ -210,23 +211,12 @@ void main() {
                 reason: 'Karte $i und $j (mit Goldrahmen)',
               );
             }
-            // Bilder: Rechteck jedes Bildes aus dem Baum, ganz in der Karte
+            // Bilder: Rechteck jedes Bildes aus den Zeichen-Funktionen, ganz in der Karte
             // (1 px Rand), untereinander überlappungsfrei.
             final karte = p.aufgabe.karten[i];
             final bilder = [
-              for (var j = 0; j < karte.anzahl; j++)
-                r.buehne(find.byKey(ValueKey('passt-bild-$i-$j'))),
+              for (var j = 0; j < karte.anzahl; j++) wpnBildBuehne(p, i, j),
             ];
-            expect(
-              find.byWidgetPredicate(
-                (w) =>
-                    w.key is ValueKey<String> &&
-                    (w.key! as ValueKey<String>).value.startsWith(
-                      'passt-bild-$i-',
-                    ),
-              ),
-              findsNWidgets(karte.anzahl),
-            );
             for (final b in bilder) {
               expect(b.width, karte.bild.breite * karte.groesse.faktor);
               expect(b.height, karte.bild.hoehe * karte.groesse.faktor);

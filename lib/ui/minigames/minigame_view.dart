@@ -17,6 +17,7 @@ import 'package:dreamfall/ui/minigames/aufsetz_flaeche.dart';
 import 'package:dreamfall/ui/minigames/passt_nicht_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
 import 'package:dreamfall/ui/breathing_card.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/px.dart';
@@ -1057,7 +1058,7 @@ class _PanelPainter extends CustomPainter {
       case MinigameType.spiegel:
         zeichneSpiegelErklaerung(g, zt);
       case MinigameType.sternbild:
-        throw UnimplementedError('${state.p.type.name}: noch nicht gebaut');
+        zeichneSternbildErklaerung(g, zt);
     }
     for (var k = 0; k < 4; k++) {
       final a = zt * 1.5 + k * pi / 2;

@@ -19,9 +19,11 @@ import 'package:dreamfall/minigames/memory.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/spiegel.dart';
+import 'package:dreamfall/minigames/sternbild.dart';
 import 'package:dreamfall/minigames/was_passt_nicht.dart';
 import 'package:dreamfall/ui/minigames/schatten_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/spiegel_zeichnen.dart';
+import 'package:dreamfall/ui/minigames/sternbild_zeichnen.dart';
 import 'package:dreamfall/ui/minigames/views_f.dart';
 import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/item_sprites.dart';
@@ -37,6 +39,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/profile_rig.dart' as rig;
+import 'helpers/messflaechen.dart';
 import 'helpers/puzzle_tapper.dart';
 
 /// Screenshot-Harness: lädt die echte Pixel-Schrift, rendert die wichtigsten
@@ -239,6 +242,9 @@ class _Rig {
     return Rect.fromLTRB(r.left * d, r.top * d, r.right * d, r.bottom * d);
   }
 
+  /// Bühnen-Rechteck [b] in Bildpixeln.
+  Rect pixelRectVon(Rect b) => buehnenRect(b.left, b.top, b.width, b.height);
+
   /// Bühnen-Rechteck (x, y, w, h) in Bildpixeln, aus dem Pergament-Marker.
   Rect buehnenRect(double x, double y, double w, double h) {
     final pg = tester.getRect(find.byKey(const ValueKey('pergament')));
@@ -439,6 +445,10 @@ void main() {
       // Minispiele 2, Teil 2, Karte 2/4: Spiegelbild R0 (3 × 3), R5 (5 × 4).
       (MinigameType.spiegel, 0, 'spiegel-r0'),
       (MinigameType.spiegel, 5, 'spiegel-r5'),
+      // Minispiele 2, Teil 2, Karte 4/4: Sternbild R0 (Würfelschilder), R5
+      // (Zahlen).
+      (MinigameType.sternbild, 0, 'sternbild-r0'),
+      (MinigameType.sternbild, 5, 'sternbild-r5'),
       // R4e: die alten Spiele mit 48-dp-Tippflächen, leichtester/schwerster Rang.
       (MinigameType.wortraten, 0, 'wortraten-r0'),
       (MinigameType.wortraten, 6, 'wortraten-r6'),
@@ -524,7 +534,7 @@ void main() {
       final p = r.game.currentPuzzle! as SchattenPuzzle;
       await r.shot('ms2-schatten-r0');
       final b = await r.rgba();
-      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      final bild = r.pixelRectVon(schattenBildBuehne(p));
       expect(b.liegtDrin(bild), isTrue);
       expect(b.zaehle(bild, '#4a3f38'), greaterThan(bild.width * bild.height ~/ 5),
           reason: 'Schatten in Schattenfarbe im Bild');
@@ -545,7 +555,7 @@ void main() {
       await r.shot('ms2-schatten-r3');
       final b = await r.rgba();
       probeKartenImBild(r, b, p);
-      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      final bild = r.pixelRectVon(schattenBildBuehne(p));
       expect(b.liegtDrin(bild), isTrue);
       expect(b.zaehle(bild, '#4a3f38'), greaterThan(0));
     });
@@ -569,7 +579,7 @@ void main() {
       probeKartenImBild(r, b, p);
       final k = r.pixelRect(find.byKey(ValueKey('schatten-karte-$f')));
       expect(b.zaehle(k, '#d8cfc4'), greaterThan(100), reason: 'graue Fläche');
-      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      final bild = r.pixelRectVon(schattenBildBuehne(p));
       expect(b.liegtDrin(bild), isTrue);
       expect(b.zaehle(bild, '#4a3f38'), greaterThan(0));
       // Fortschritt: ein Quadrat gold (x 54–58, y 57–61).
@@ -594,7 +604,7 @@ void main() {
       final wolke = r.pixelRect(find.byKey(const ValueKey('schatten-wolke')));
       expect(b.liegtDrin(wolke), isTrue);
       expect(b.zaehle(wolke, '#fff6df'), greaterThan(wolke.width * 4));
-      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      final bild = r.pixelRectVon(schattenBildBuehne(p));
       expect(b.liegtDrin(bild), isTrue);
       expect(b.zaehle(bild, '#4a3f38'), 0, reason: 'Schatten ganz zum Bild');
       final i = p.aufgabe.richtigeKarten.single;
@@ -619,7 +629,7 @@ void main() {
       expect(p.aufgabeGeloest, isFalse);
       await r.shot('ms2-schatten-r6-halb');
       final b = await r.rgba();
-      final bild = r.pixelRect(find.byKey(const ValueKey('schatten-bild')));
+      final bild = r.pixelRectVon(schattenBildBuehne(p));
       expect(b.liegtDrin(bild), isTrue);
       expect(b.zaehle(bild, '#4a3f38'), greaterThan(0), reason: 'zweiter Teil');
       final z = p.aufgabe.ziele.indexOf(p.aufgabe.karten[i]);
@@ -934,6 +944,269 @@ void main() {
       expect(b.zaehle(teich, '#7fc8f0'), greaterThan(20), reason: 'Teich');
     });
 
+    // Minispiele 2, Teil 2, Karte 4/4: Sternbild. Jede Aufnahme nennt ihren
+    // Zeitpunkt und prüft per Pixel-Probe, dass das Element im Bild liegt.
+    SternbildPuzzle sternAus(
+      int rang,
+      SternbildVorlage v, {
+      SternbildRegel regel = SternbildRegel.wuerfel,
+      List<int>? zahlen,
+      bool ring = true,
+    }) => SternbildPuzzle.ausAufgabe(
+      rang,
+      SternbildAufgabe(
+        vorlage: v,
+        gespiegelt: false,
+        dx: 0,
+        dy: 0,
+        regel: regel,
+        beschriftungen: zahlen ?? [for (var i = 1; i <= v.sterne; i++) i],
+        startRing: ring,
+      ),
+    );
+
+    Future<_Rig> sternStart(
+      WidgetTester tester,
+      SternbildPuzzle p, {
+      bool los = true,
+    }) async {
+      final r = _Rig(tester, d)..setUpView();
+      await r.pumpApp(const DreamfallApp(seed: 3, setup: _kid));
+      await r.run(30);
+      final g = r.game;
+      g.currentPuzzle = p;
+      g.overlays.add(Overlays.puzzle);
+      await r.run(20);
+      if (los) {
+        await dismissIntro(tester);
+        await r.run(10);
+      }
+      return r;
+    }
+
+    Rect stern12(_Rig r, SternPunkt s) =>
+        r.buehnenRect(s.x - 6.0, s.y - 6.0, 12, 12);
+
+    /// Der Himmel liegt im Bild, jeder Stern ist wach (Goldkörper) oder
+    /// schläft (Blaukörper), jedes Schild liegt im Bild und trägt seine
+    /// Pergamentfläche (solange es nicht ausgeblendet ist).
+    void probeSternbild(
+      _Rig r,
+      _Bild b,
+      SternbildPuzzle p, {
+      required int wach,
+      bool schilder = true,
+    }) {
+      final a = p.aufgabe;
+      final himmel = r.buehnenRect(12, 56, 104, 158);
+      expect(b.liegtDrin(himmel), isTrue, reason: 'Himmel im Bild');
+      expect(b.zaehle(himmel, '#1a2d45'), greaterThan(5000), reason: 'Nacht');
+      for (var i = 0; i < a.anzahl; i++) {
+        final st = stern12(r, a.sterne[i]);
+        expect(b.liegtDrin(st), isTrue, reason: 'Stern $i im Bild');
+        expect(
+          b.zaehle(st, i < wach ? '#ffe07a' : '#3d5a80'),
+          greaterThan(10),
+          reason: 'Stern $i ${i < wach ? 'wach' : 'schläft'}',
+        );
+        final sf = a.schildFlaeche(i);
+        final sr = r.buehnenRect(
+          sf.links,
+          sf.oben,
+          sf.rechts - sf.links,
+          sf.unten - sf.oben,
+        );
+        expect(b.liegtDrin(sr), isTrue, reason: 'Schild $i im Bild');
+        final pergament = b.zaehle(sr, '#f7e9c6');
+        if (schilder) {
+          expect(pergament, greaterThan(10), reason: 'Schild $i da');
+        } else {
+          expect(pergament, 0, reason: 'Schild $i ausgeblendet');
+        }
+      }
+    }
+
+    testWidgets('${d.name}: ms2-sternbild-r0 (R0, Kreisel, Stern 1 und 2 '
+        'verbunden, 500 ms nach dem Tipp, Ring auf Stern 1)', (tester) async {
+      final p = sternAus(0, SternbildVorlage.kreisel);
+      final r = await sternStart(tester, p);
+      await tapKey(tester, 'stern-0');
+      await tapKey(tester, 'stern-1');
+      await r.run(31);
+      expect(p.naechster, 2);
+      await r.shot('ms2-sternbild-r0');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 2);
+      // Goldlinie von Stern 1 zu 2 (Mitte zwischen den beiden).
+      final s0 = p.aufgabe.sterne[0], s1 = p.aufgabe.sterne[1];
+      final mitte = r.buehnenRect(
+        (s0.x + s1.x) / 2 - 3,
+        (s0.y + s1.y) / 2 - 3,
+        6,
+        6,
+      );
+      expect(b.zaehle(mitte, '#ffd25e'), greaterThan(10), reason: 'Linie');
+      // Ring auf Stern 1: Pixel oben über dem Stern.
+      // (Der Ring pulsiert: die Farbe ist Gold in 60–100 % Deckkraft, also
+      // nie die Himmelsfarbe.)
+      final ringStelle = r.buehnenRect(s0.x - 1.0, s0.y - 9.0, 2, 1);
+      expect(
+        b.zaehle(ringStelle, '#1a2d45'),
+        lessThan(ringStelle.width * ringStelle.height),
+        reason: 'Startring',
+      );
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-r2 (R2, Haus, Zahlen 1–5, '
+        '500 ms nach „Los!“, nichts verbunden)', (tester) async {
+      final p = sternAus(
+        2,
+        SternbildVorlage.haus,
+        regel: SternbildRegel.aufsteigend,
+      );
+      final r = await sternStart(tester, p);
+      await r.run(31);
+      await r.shot('ms2-sternbild-r2');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 0);
+      // Die Ziffern (Tinte) liegen auf den Schildern.
+      for (var i = 0; i < 5; i++) {
+        final sf = p.aufgabe.schildFlaeche(i);
+        final sr = r.buehnenRect(
+          sf.links + 1,
+          sf.oben + 1,
+          sf.rechts - sf.links - 2,
+          sf.unten - sf.oben - 2,
+        );
+        expect(
+          b.zaehle(sr, '#4a2f1b') + b.zaehle(sr, '#2b1c12'),
+          greaterThan(3),
+          reason: 'Ziffer $i',
+        );
+      }
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-r5 (R5, Schaf, Zahlen 2–16, '
+        'Stern 1 bis 3 verbunden, kein Ring)', (tester) async {
+      final p = sternAus(
+        5,
+        SternbildVorlage.schaf,
+        regel: SternbildRegel.zweierschritte,
+        zahlen: [2, 4, 6, 8, 10, 12, 14, 16],
+        ring: false,
+      );
+      final r = await sternStart(tester, p);
+      for (var i = 0; i < 3; i++) {
+        await tapKey(tester, 'stern-$i');
+      }
+      await r.run(31);
+      await r.shot('ms2-sternbild-r5');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 3);
+      final s0 = p.aufgabe.sterne[0];
+      final ringStelle = r.buehnenRect(s0.x - 1.0, s0.y - 9.0, 2, 1);
+      expect(
+        b.zaehle(ringStelle, '#1a2d45'),
+        greaterThanOrEqualTo(ringStelle.width * ringStelle.height * 0.9),
+        reason: 'kein Ring ab R5 (dort ist nur Himmel)',
+      );
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-geloest (R5, Schaf, 850 ms nach '
+        'dem letzten Tipp: Bild fast ganz da, Schilder fast weg, Funkeln)', (
+      tester,
+    ) async {
+      final p = sternAus(
+        5,
+        SternbildVorlage.schaf,
+        regel: SternbildRegel.zweierschritte,
+        zahlen: [2, 4, 6, 8, 10, 12, 14, 16],
+        ring: false,
+      );
+      final r = await sternStart(tester, p);
+      for (var i = 0; i < 8; i++) {
+        await tapKey(tester, 'stern-$i');
+      }
+      expect(p.solved, isTrue);
+      // Das Bild beginnt nach 0,3 s (Schlusslinie) und ist 600 ms später
+      // ganz da; dann erscheint „Geschafft!“ über dem Himmel. 850 ms: Bild
+      // zu 90 %, Banderole noch nicht da.
+      await r.run(52);
+      expect(find.text('Geschafft!'), findsNothing);
+      await r.shot('ms2-sternbild-geloest');
+      final b = await r.rgba();
+      final himmel = r.buehnenRect(12, 56, 104, 158);
+      expect(b.liegtDrin(himmel), isTrue);
+      // Das Schaf liegt im Himmel; sein Rechteck ist kein reiner Himmel mehr.
+      final (x, y) = sternbildBildEcke(p.aufgabe);
+      final bild = r.buehnenRect(
+        x.toDouble(),
+        y.toDouble(),
+        p.aufgabe.bild.breiteImHimmel.toDouble(),
+        p.aufgabe.bild.hoeheImHimmel.toDouble(),
+      );
+      expect(b.liegtDrin(bild), isTrue);
+      expect(
+        b.zaehle(bild, '#1a2d45'),
+        lessThan(bild.width * bild.height * 0.7),
+        reason: 'Schaf gezeichnet',
+      );
+      // Alle Sterne wach.
+      for (var i = 0; i < 8; i++) {
+        expect(
+          b.zaehle(stern12(r, p.aufgabe.sterne[i]), '#ffe07a'),
+          greaterThan(10),
+          reason: 'Stern $i wach',
+        );
+      }
+      // Funkel-Kreuz: weißer Punkt im Himmel.
+      expect(
+        b.zaehle(r.buehnenRect(14, 58, 100, 154), '#ffffff'),
+        greaterThan(0),
+      );
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-hilfe (R0, Hilfe: alles '
+        'verbunden, Bild steht, Schilder weg)', (tester) async {
+      final p = sternAus(0, SternbildVorlage.kreisel);
+      final r = await sternStart(tester, p);
+      await tapKey(tester, 'hilfe');
+      await r.run(3);
+      for (var i = 0; i < 2; i++) {
+        final flaeche = find.byKey(const ValueKey('atem-flaeche'));
+        final geste = await tester.startGesture(tester.getCenter(flaeche));
+        await tester.pump(const Duration(milliseconds: 2600));
+        await geste.up();
+        if (i == 0) await tester.pump(const Duration(milliseconds: 2300));
+      }
+      for (var i = 0; i < 400 && !p.solved; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(p.solved, isTrue);
+      await r.run(88); // ≈ 1,4 s: 4 Sterne · 150 ms + Schlusslinie + Bild
+      await r.shot('ms2-sternbild-hilfe');
+      final b = await r.rgba();
+      probeSternbild(r, b, p, wach: 4, schilder: false);
+    });
+
+    testWidgets('${d.name}: ms2-sternbild-erklaerung (300 ms nach dem '
+        'Öffnen)', (tester) async {
+      final p = sternAus(0, SternbildVorlage.kreisel);
+      final r = await sternStart(tester, p, los: false);
+      await r.run(10);
+      expect(find.byKey(const ValueKey('minigame-los')), findsOneWidget);
+      await r.shot('ms2-sternbild-erklaerung');
+      final b = await r.rgba();
+      // Drei Sterne mit Würfelschild bei x 34 / 58 / 82, y 66.
+      for (final x in [34.0, 58.0, 82.0]) {
+        final st = r.buehnenRect(x, 66, 12, 12);
+        expect(b.liegtDrin(st), isTrue);
+        final sch = r.buehnenRect(x, 80, 12, 12);
+        expect(b.liegtDrin(sch), isTrue);
+        expect(b.zaehle(sch, '#f7e9c6'), greaterThan(40), reason: 'Schild $x');
+      }
+    });
+
     // Minispiele 2, Karte 7/7: Was passt nicht?. Jede Aufnahme nennt ihren
     // Zeitpunkt und prüft per Pixel-Probe, dass das Element im Bild liegt.
     Future<_Rig> passtStart(
@@ -971,7 +1244,7 @@ void main() {
         final karte = p.aufgabe.karten[i];
         final weg = p.karte(i) == WpnKartenZustand.weggelegt;
         for (var j = 0; j < karte.anzahl; j++) {
-          final bild = r.pixelRect(find.byKey(ValueKey('passt-bild-$i-$j')));
+          final bild = r.pixelRectVon(wpnBildBuehne(p, i, j));
           expect(b.liegtDrin(bild), isTrue, reason: 'Bild $i-$j im Bild');
           expect(
             k.inflate(0.5).contains(bild.topLeft) &&
@@ -1085,8 +1358,7 @@ void main() {
       probeWpnImBild(r, b, p);
       final karte = r.pixelRect(find.byKey(ValueKey('passt-karte-$i')));
       final bilder = [
-        for (var j = 0; j < 3; j++)
-          r.pixelRect(find.byKey(ValueKey('passt-bild-$i-$j'))),
+        for (var j = 0; j < 3; j++) r.pixelRectVon(wpnBildBuehne(p, i, j)),
       ];
       // Dreieck: eins oben mittig, zwei darunter nebeneinander.
       expect(bilder[0].bottom, lessThanOrEqualTo(bilder[1].top));

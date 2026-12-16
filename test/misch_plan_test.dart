@@ -441,11 +441,12 @@ void main() {
     });
   });
 
-  group('echter Topf (Teil 2, Schritt 2: 3 neue Spiele Schattenbilder, '
-      'Spiegelbild, Was passt nicht?; Regel 1 und 2 im Nachtrag 4)', () {
+  group('echter Topf (Teil 2, Schritt 4: alle 4 neuen Spiele Schattenbilder, '
+      'Spiegelbild, Sternbild, Was passt nicht?; Regel 1 und 2 im Nachtrag 4)', () {
     const zwei = [
       MinigameType.schatten,
       MinigameType.spiegel,
+      MinigameType.sternbild,
       MinigameType.wasPasstNicht,
     ];
 
@@ -454,12 +455,12 @@ void main() {
       for (final alter in _alter) {
         final topf = minigamesFuerAlter(alter);
         expect(topf, containsAll(zwei));
-        expect(topf.where(neueSpieleImTopf.contains).length, 3);
+        expect(topf.where(neueSpieleImTopf.contains).length, 4);
       }
     });
 
     test('MG2-5-04: erstes Level nach dem Update enthält ein neues Spiel, '
-        'nach den drei Pflicht-Leveln waren alle drei dran (Alter 4–9 × 300 '
+        'nach den vier Pflicht-Leveln waren alle vier dran (Alter 4–9 × 300 '
         'Seeds × Durchlauf 0–3 × neueSpieleAb 1, 5, 13)', () {
       for (final alter in _alter) {
         for (var i = 0; i < 300; i++) {
@@ -480,11 +481,16 @@ void main() {
                 1,
                 reason: '$wo: Level $ab hat genau ein neues Spiel (A)',
               );
-              final gesehen = {...erstes, ...level(ab + 1), ...level(ab + 2)};
+              final gesehen = {
+                ...erstes,
+                ...level(ab + 1),
+                ...level(ab + 2),
+                ...level(ab + 3),
+              };
               expect(
                 gesehen,
                 containsAll(zwei),
-                reason: '$wo: nach drei Pflicht-Leveln alle drei dran',
+                reason: '$wo: nach vier Pflicht-Leveln alle vier dran',
               );
             }
           }

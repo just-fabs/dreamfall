@@ -66,6 +66,7 @@ Map<MinigameType, int> startRaenge(int alter) => {
 const neueSpieleImTopf = <MinigameType>[
   MinigameType.schatten,
   MinigameType.spiegel,
+  MinigameType.sternbild,
   MinigameType.wasPasstNicht,
 ];
 

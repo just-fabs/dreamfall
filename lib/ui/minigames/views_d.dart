@@ -289,14 +289,6 @@ class SchattenViewState extends MinigameViewState<SchattenPuzzle, SchattenView> 
           ),
         ),
       ),
-      // Der Schatten (nur als Messpunkt für Tests; Tippen geht an die Wand).
-      st.at(
-        schattenOrt(_schatten).$1,
-        schattenOrt(_schatten).$2,
-        _schatten.breite * 3.0,
-        _schatten.hoehe * 3.0,
-        const IgnorePointer(child: SizedBox.expand(key: ValueKey('schatten-bild'))),
-      ),
       if (!wolke)
         st.at(
           54,

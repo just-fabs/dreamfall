@@ -124,6 +124,42 @@ final houseSprites = [
 const spiegelSternGlyph = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
 const spiegelMondGlyph = ['.###.', '##...', '#....', '##...', '.###.'];
 
+/// Sternbild (ux-spec 10.3): Würfelpunkt-Schild 12 × 12 (Rand Tinte, innen
+/// Pergament 10 × 10, Punkte 2 × 2 in Tinte) mit den Punktbildern 1 bis 5.
+/// Die Punkte liegen auf (1, 1), (7, 1), (4, 4), (1, 7), (7, 7) im Innenraum,
+/// damit die Mitte des Bildes genau mittig sitzt (Mockup `DICE`).
+const wuerfelPunktOrte = <int, List<(int, int)>>{
+  1: [(4, 4)],
+  2: [(1, 1), (7, 7)],
+  3: [(1, 1), (4, 4), (7, 7)],
+  4: [(1, 1), (7, 1), (1, 7), (7, 7)],
+  5: [(1, 1), (7, 1), (4, 4), (1, 7), (7, 7)],
+};
+
+List<String> wuerfelSchildZeilen(int n) {
+  final z = [
+    for (var y = 0; y < 12; y++)
+      [
+        for (var x = 0; x < 12; x++)
+          (x == 0 || y == 0 || x == 11 || y == 11) ? 'o' : 'p',
+      ],
+  ];
+  for (final (dx, dy) in wuerfelPunktOrte[n]!) {
+    for (var y = 0; y < 2; y++) {
+      for (var x = 0; x < 2; x++) {
+        z[1 + dy + y][1 + dx + x] = 'o';
+      }
+    }
+  }
+  return [for (final r in z) r.join()];
+}
+
+/// Das Würfelpunkt-Schild mit [n] Punkten (1 bis 5).
+final wuerfelSchilder = [
+  for (var n = 1; n <= 5; n++)
+    PixelSprite(wuerfelSchildZeilen(n), {'o': '#2b1c12', 'p': '#f7e9c6'}),
+];
+
 const neqGlyph = ['....#..', '#######', '...#...', '#######', '..#....'];
 const eqGlyph = ['.......', '#######', '.......', '#######', '.......'];
 const checkGlyph = [

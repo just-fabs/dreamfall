@@ -3,12 +3,19 @@ import 'package:dreamfall/core/rang.dart';
 import 'package:dreamfall/minigames/puzzle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Minispiele 2, Teil 2, Karte 2/4 (Spiegelbild im Topf, Regel 7: das
-/// Zeitlimit darf sich ändern): neu gemessen mit dem Topf von Alter 7
-/// (14 Spiele; Spiegelbild hat 25 bis 85 s je Rang). Vorher (Karte 7/7): 301, 318, 500, 295, 346, 316, 325, 328, 362, 451, 289,
-/// 258, 429, 232, 258, 438. Das Labyrinth selbst bleibt gleich (der
-/// Fingerabdruck ohne Zeitlimit ist unverändert). NM1-03 (Messen der
-/// Streuung) bleibt Sache von Karte 4/4.
+/// Minispiele 2, Teil 2, Karte 4/4 (Sternbild im Topf, damit alle vier neuen
+/// Spiele; Regel 7: das Zeitlimit darf sich ändern): neu gemessen mit dem
+/// Topf von Alter 7 (16 Spiele; Sternbild hat 20 bis 65 s je Rang). Vorher
+/// (Karte 2/4, Topf aus 15 Spielen): 183, 340, 267, 304, 245, 464, 308, 358,
+/// 272, 249, 206, 417, 306, 452, 405, 244. Das Labyrinth selbst bleibt
+/// gleich (der Fingerabdruck ohne Zeitlimit ist unverändert).
+///
+/// NM1-03, Streuung neu gemessen (Karte 4/4): größtes Zeitlimit je Seed im
+/// Verhältnis zum Mittel des Levels, 100 Seeds (`messSeed`): Alter 7 1,769
+/// (Level 2), Alter 5 1,404 (Level 8), Alter 9 1,540 (Level 1), Alter 7
+/// niedrigster Rang 1,762, höchster Rang 1,750 (je Level 2); Alter 7 mit
+/// 300 anderen Seeds 1,742 (Level 2). Auf `main` vor „Reihenfolge mischen“
+/// waren es höchstens 1,198. Die Faktoren unten (1,85) reichen weiter.
 ///
 /// Karte 7/7 (Was passt nicht? im Topf, Regel 7: das Zeitlimit darf sich
 /// ändern): neu gemessen mit dem Topf aus 14 Spielen (Alter 7; die Zeitlimits
@@ -32,22 +39,22 @@ import 'package:flutter_test/flutter_test.dart';
 /// 294, 337, 310, 300, 409, 328, 253, 326, 383, 371, 436, 285, 386, 333,
 /// 281, 414.
 const ausgangsZeitlimit = <int, int>{
-  1: 183,
-  2: 340,
-  3: 267,
-  4: 304,
-  5: 245,
-  6: 464,
-  7: 308,
-  8: 358,
-  9: 272,
-  10: 249,
-  11: 206,
-  12: 417,
-  13: 306,
-  14: 452,
-  15: 405,
-  16: 244,
+  1: 271,
+  2: 313,
+  3: 532,
+  4: 158,
+  5: 355,
+  6: 452,
+  7: 243,
+  8: 302,
+  9: 367,
+  10: 270,
+  11: 460,
+  12: 278,
+  13: 448,
+  14: 574,
+  15: 449,
+  16: 343,
 };
 
 /// G9 entfällt: N6 erlaubt für alle Level 25 % über dem Ausgangswert.

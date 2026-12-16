@@ -8,6 +8,7 @@ import 'package:dreamfall/ui/minigames/views_c.dart';
 import 'package:dreamfall/ui/minigames/views_d.dart';
 import 'package:dreamfall/ui/minigames/views_e.dart';
 import 'package:dreamfall/ui/minigames/views_f.dart';
+import 'package:dreamfall/ui/minigames/views_g.dart';
 import 'package:flutter/widgets.dart';
 
 /// Passende Ansicht zu einem Rätsel. Neuer Rätsel-Gegenstand → neuer
@@ -237,9 +238,19 @@ MinigameView minigameViewFor(
       hilfenMax: hilfenMax,
       onHilfeGenutzt: onHilfeGenutzt,
     ),
-    // Noch keine Oberfläche; Sternbild steht nicht im Topf (rang.dart).
-    MinigameType.sternbild => throw UnimplementedError(
-      '${puzzle.type.name}: noch nicht gebaut',
+    MinigameType.sternbild => SternbildView(
+      key: key,
+      puzzle: puzzle,
+      scale: scale,
+      onSolved: onSolved,
+      onFailed: onFailed,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      buddy: buddy,
+      onPause: onPause,
+      hilfen: hilfen,
+      hilfenMax: hilfenMax,
+      onHilfeGenutzt: onHilfeGenutzt,
     ),
   };
 }

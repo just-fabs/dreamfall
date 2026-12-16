@@ -8,6 +8,7 @@ import 'package:dreamfall/minigames/rohre.dart';
 import 'package:dreamfall/minigames/schatten.dart';
 import 'package:dreamfall/minigames/schiebepuzzle.dart';
 import 'package:dreamfall/minigames/spiegel.dart';
+import 'package:dreamfall/minigames/sternbild.dart';
 import 'package:dreamfall/minigames/spieluhr.dart';
 import 'package:dreamfall/minigames/sudoku.dart';
 import 'package:dreamfall/minigames/waage.dart';
@@ -140,6 +141,14 @@ Future<void> solveByTapping(WidgetTester tester, Puzzle p) async {
           expect(n, lessThan(3), reason: 'Spiegelbild: Feld $i');
           await tapKey(tester, 'spiegel-feld-$i');
         }
+      }
+      expect(s.solved, isTrue);
+      await schattenBisGeschafft(tester);
+    case SternbildPuzzle s:
+      // Sterne der Reihe nach antippen; danach laufen die Linien, das Bild
+      // erscheint in 600 ms, dann „Geschafft!“.
+      for (var i = 0; i < s.aufgabe.anzahl; i++) {
+        await tapKey(tester, 'stern-$i');
       }
       expect(s.solved, isTrue);
       await schattenBisGeschafft(tester);
