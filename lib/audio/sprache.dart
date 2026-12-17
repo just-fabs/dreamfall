@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart';
 
 /// Sprachausgabe (ux-spec 6, Entscheidung D7).
 ///
-/// Die Clips liegen vorproduziert in `assets/voice/<id>.mp3` (Stimme Katja),
+/// Die Clips liegen vorproduziert in `assets/voice/<id>.mp3` (Stimme Ingrid),
 /// damit alles offline läuft und auf jedem Gerät gleich klingt. In Tests
 /// läuft [StilleStimme] und merkt sich nur, was gesagt worden wäre.
 abstract class Stimme {
