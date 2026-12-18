@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt alle vorproduzierten Dreamfall-Sprachclips (Entscheidung D7).
 
-Stimme de-DE-KatjaNeural (edge-tts, braucht einmalig Internet), MP3 nach
+Stimme de-AT-IngridNeural (edge-tts, braucht einmalig Internet), MP3 nach
 assets/voice/<id>.mp3, Texte aus tool/voice_lines.tsv.
 
 TSV-Spalten: id, text (Anzeigetext, "/" = Zeilenumbruch), sprechtext
@@ -38,7 +38,7 @@ MANIFEST = ROOT / "tool" / "voice_manifest.json"
 OUT_DIR = ROOT / "assets" / "voice"
 DART = ROOT / "lib" / "audio" / "voice_lines.dart"
 
-VOICE = "de-DE-KatjaNeural"
+VOICE = "de-AT-IngridNeural"
 RATE = "-10%"
 PIPELINE = "v4-24k-mono-48k-lufs16-gain-limiter"
 TARGET_LUFS = -16.0

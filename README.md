@@ -21,7 +21,7 @@ Integration nur per Pull Request; GitHub Actions (`.github/workflows/ci.yml`) pr
 
 ## Sprachclips
 
-Die 227 vorproduzierten Sprachclips (`assets/voice/*.mp3`, Stimme de-DE-KatjaNeural) liegen **nicht im Repo** (per `.gitignore` ausgeschlossen). Erzeugen:
+Die 227 vorproduzierten Sprachclips (`assets/voice/*.mp3`, Stimme de-AT-IngridNeural) liegen **nicht im Repo** (per `.gitignore` ausgeschlossen). Erzeugen:
 
 ```bash
 pip install edge-tts      # braucht Internet
