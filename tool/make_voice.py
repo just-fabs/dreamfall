@@ -10,7 +10,8 @@ ID, deren Datei mitgenutzt wird; dann wird keine eigene MP3 erzeugt).
 
 Pipeline je Clip: edge-tts -> Mono/24 kHz -> Stille am Anfang entfernt
 (0 ms), am Ende 80 ms Rest -> leichte Kompression -> Pegel auf -16 LUFS (loudnorm-Messung + exakter Gain,
-Limiter -4 dBFS) -> MP3 48 kbit/s.  Unveraenderte Clips (Hash aus Text, Stimme,
+Limiter -4 dBFS) -> MP3 48 kbit/s -> True-Peak der MP3 nachmessen, ueber -1,5 dBFS
+Pegel senken und neu kodieren.  Unveraenderte Clips (Hash aus Text, Stimme,
 Rate, Pipeline-Version) werden uebersprungen (tool/voice_manifest.json).
 
 Aufruf:
@@ -40,10 +41,15 @@ DART = ROOT / "lib" / "audio" / "voice_lines.dart"
 
 VOICE = "de-AT-IngridNeural"
 RATE = "-10%"
-PIPELINE = "v4-24k-mono-48k-lufs16-gain-limiter"
+PIPELINE = "v5-24k-mono-48k-lufs16-gain-limiter-tpfit"
 TARGET_LUFS = -16.0
 TARGET_TP = -1.5
-LIMIT = 0.63  # -4 dBFS Sample-Peak, damit nach MP3 True-Peak <= -1 dB bleibt
+LIMIT = 0.63  # -4 dBFS Sample-Peak vor dem MP3-Kodieren
+# Der MP3-Encoder (je nach ffmpeg-Build) ueberschwingt unterschiedlich weit; darum wird
+# der True-Peak der fertigen MP3 nachgemessen und der Pegel bei Bedarf gesenkt.
+MAX_TP = -1.5  # dBFS, strenger als die Pruefgrenze -1 dB in check_voice.py
+TP_MARGIN = 0.1  # dB Zuschlag je Nachregel-Schritt
+TP_TRIES = 6  # Kodierversuche je Clip inkl. des ersten
 
 
 def read_lines():
@@ -111,11 +117,42 @@ def process(raw, dest):
                           "-f", "null", "-"])
         m = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", err, re.S).group(0))
         gain = TARGET_LUFS - float(m["input_i"])
-        second = (f"volume={gain:.2f}dB,"
-                  f"alimiter=limit={LIMIT}:attack=5:release=60:level=disabled,"
-                  "aresample=24000")
-        run_ffmpeg(["-i", str(wav), "-af", second, "-ac", "1", "-ar", "24000",
-                    "-c:a", "libmp3lame", "-b:a", "48k", str(dest)])
+        return encode_fitted(wav, gain, dest)
+
+
+def encode(wav, gain, dest, limit=LIMIT):
+    second = (f"volume={gain:.2f}dB,"
+              f"alimiter=limit={limit}:attack=5:release=60:level=disabled,"
+              "aresample=24000")
+    run_ffmpeg(["-i", str(wav), "-af", second, "-ac", "1", "-ar", "24000",
+                "-c:a", "libmp3lame", "-b:a", "48k", str(dest)])
+
+
+def measure_true_peak(path):
+    """True-Peak der fertigen Datei in dBFS (wie tool/check_voice.py)."""
+    err = run_ffmpeg(["-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"])
+    summ = err[err.rfind("Summary:"):]
+    return float(re.search(r"Peak:\s+(-?[\d.]+) dBFS", summ).group(1))
+
+
+def encode_fitted(wav, gain, dest, limit=LIMIT, max_tp=MAX_TP, tries=TP_TRIES):
+    """Kodiert; liegt der True-Peak der MP3 ueber max_tp, Pegel senken und neu kodieren.
+
+    Gibt (true_peak, gesenkt_um_dB) zurueck. Haelt ein Clip die Grenze schon, bleibt
+    es bei einem Durchgang (gesenkt_um_dB = 0)."""
+    lowered = 0.0
+    for attempt in range(1, tries + 1):
+        encode(wav, gain - lowered, dest, limit)
+        tp = measure_true_peak(dest)
+        if tp <= max_tp:
+            return tp, lowered
+        lowered += tp - max_tp + TP_MARGIN
+        if attempt < tries:
+            print(f"    True-Peak {tp:.1f} dBFS > {max_tp} dBFS, Pegel um "
+                  f"{lowered:.1f} dB gesenkt, neu (Versuch {attempt + 1}/{tries})")
+    dest.unlink(missing_ok=True)
+    raise RuntimeError(f"True-Peak bleibt ueber {max_tp} dBFS nach {tries} Versuchen "
+                       f"(zuletzt {tp:.1f} dBFS)")
 
 
 def camel(id_):
@@ -168,6 +205,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     made = skipped = 0
+    adjusted = []
     files = [r for r in rows if not r["teilt_datei"]]
     for i, r in enumerate(files, 1):
         id_, text = r["id"], spoken(r)
@@ -180,7 +218,9 @@ def main():
         with tempfile.TemporaryDirectory() as td:
             raw = Path(td) / "raw.mp3"
             synth(text, a.rate, raw)
-            process(raw, dest)
+            tp, lowered = process(raw, dest)
+            if lowered:
+                adjusted.append((id_, lowered, tp))
         manifest[id_] = h
         MANIFEST.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
         made += 1
@@ -189,6 +229,9 @@ def main():
     for f in OUT_DIR.glob("*.mp3"):
         if f.stem not in known:
             print(f"Hinweis: verwaiste Datei {f.name}", file=sys.stderr)
+    for id_, lowered, tp in adjusted:
+        print(f"Nachgeregelt: {id_}: -{lowered:.1f} dB, True-Peak jetzt {tp:.1f} dBFS")
+    print(f"Nachgeregelte Clips: {len(adjusted)}")
     print(f"Fertig: {made} erzeugt, {skipped} unverändert.")
 
 
