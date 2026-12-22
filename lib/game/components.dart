@@ -1002,6 +1002,7 @@ class FogComponent extends Component {
   double _tween = 1;
   double _funkelnBis = -1;
   bool _gestartet = false;
+  bool _warWeg = false;
 
   // Farbband (siehe Klassenkommentar).
   ui.Image? _band;
@@ -1048,9 +1049,7 @@ class FogComponent extends Component {
 
   /// Zielgröße als Anteil von R: Startgröße, je gelöstem Rätsel kleiner,
   /// an der offenen Tür 30 % (4.1).
-  double get zielFaktor => session.status == LevelStatus.won
-      ? groesseAmAusgang(stufe)
-      : groesseImLevel(stufe, session.solved.length);
+  double get zielFaktor => session.grummelGroesse(stufe);
 
   @override
   void update(double dt) {
@@ -1067,9 +1066,13 @@ class FogComponent extends Component {
 
     // Schrumpf-Animation: 600 ms, ease-out (4.1).
     final ziel = zielFaktor;
-    if (!_gestartet) {
+    final weg = session.versteck.wegVonDerKante;
+    if (!_gestartet || weg || _warWeg) {
+      // Aus dem Versteck kommt er fertig geschrumpft zurück.
       _gestartet = true;
       _faktor = _von = _nach = ziel;
+      _tween = 1;
+      _funkelnBis = -1;
     } else if (ziel != _nach) {
       _von = _faktor;
       _nach = ziel;
@@ -1082,6 +1085,7 @@ class FogComponent extends Component {
       _faktor = _von + (_nach - _von) * (1.0 - rest * rest);
       if (_tween >= 1) _faktor = _nach;
     }
+    _warWeg = weg;
   }
 
   @override
@@ -1097,6 +1101,9 @@ class FogComponent extends Component {
   int _phaseAn(int x, int y) => animationenAus
       ? nebelPhaseStatisch(_x01(x))
       : nebelPhaseAn(zyklusT, _x01(x), x, y);
+
+  /// Nebelphase am Pixel ([x], [y]) jetzt, für das Wölkchen (11.4).
+  NebelPhase phaseAn(int x, int y) => nebelPhasen[_phaseAn(x, y)];
 
   /// Rendert das Band neu, wenn sich ein Wert geändert hat.
   void _bandAktualisieren(int x0, int x1) {
@@ -1332,7 +1339,7 @@ class FogComponent extends Component {
       g.px(sx, sy + 1, c);
     }
 
-    if (!session.versteck.lugt) _zeichneGrummel(canvas, g, f);
+    if (!session.versteck.wegVonDerKante) _zeichneGrummel(canvas, g, f);
     g.flush();
   }
 

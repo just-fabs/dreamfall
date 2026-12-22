@@ -9,8 +9,14 @@ import 'package:dreamfall/maze/maze.dart';
 /// stehen. Ein Wisch während des Laufens wird an der nächsten passenden
 /// Abzweigung ausgeführt, ein Wisch in Gegenrichtung dreht sofort um.
 class PlayerMover {
-  PlayerMover(this.maze, Cell start, {this.speed = 4.0, this.passable})
-    : cell = start;
+  PlayerMover(
+    this.maze,
+    Cell start, {
+    this.speed = 4.0,
+    this.passable,
+    this.besetzt,
+    this.onBesetzt,
+  }) : cell = start;
 
   final Maze maze;
 
@@ -18,8 +24,21 @@ class PlayerMover {
   /// Wand). Ohne Angabe gilt [Maze.isOpen].
   final bool Function(Cell, Direction)? passable;
 
-  bool _offen(Cell c, Direction d) =>
+  /// Sitzt nebenan jemand im Weg? Dorthin läuft die Figur nicht. Anders als
+  /// bei [passable] bleibt es für sie ein Ausgang: Eine Kreuzung ist weiter
+  /// eine Kreuzung, an der sie anhält.
+  final bool Function(Cell, Direction)? besetzt;
+
+  /// Ein Wisch, sofort oder vorgemerkt, zeigt auf eine besetzte Zelle.
+  final void Function(Cell, Direction)? onBesetzt;
+
+  bool _ausgang(Cell c, Direction d) =>
       maze.isOpen(c, d) && (passable?.call(c, d) ?? true);
+
+  bool _besetzt(Cell c, Direction d) =>
+      _ausgang(c, d) && (besetzt?.call(c, d) ?? false);
+
+  bool _offen(Cell c, Direction d) => _ausgang(c, d) && !_besetzt(c, d);
 
   /// Zellen pro Sekunde.
   final double speed;
@@ -30,6 +49,10 @@ class PlayerMover {
   double progress = 0;
   Direction? queued;
 
+  /// Letzter Wisch, seit die Figur läuft, auch einer in Laufrichtung. Der ist
+  /// nie vorgemerkt und zählt nur für eine besetzte Zelle geradeaus.
+  Direction? _zuletzt;
+
   bool get isMoving => moving != null;
 
   double get x => cell.x + (moving?.dx ?? 0) * progress;
@@ -37,10 +60,13 @@ class PlayerMover {
 
   void steer(Direction d) {
     final current = moving;
+    _zuletzt = null;
     if (current == null) {
       if (_offen(cell, d)) {
         moving = d;
         progress = 0;
+      } else if (_besetzt(cell, d)) {
+        onBesetzt?.call(cell, d);
       }
       return;
     }
@@ -51,6 +77,7 @@ class PlayerMover {
       queued = null;
       return;
     }
+    _zuletzt = d;
     if (d != current) queued = d;
   }
 
@@ -85,10 +112,12 @@ class PlayerMover {
       return q;
     }
     final exits = Direction.values
-        .where((d) => d != came.opposite && _offen(cell, d))
+        .where((d) => d != came.opposite && _ausgang(cell, d))
         .toList();
-    if (exits.length == 1) return exits.first;
+    if (exits.length == 1 && !_besetzt(cell, exits.first)) return exits.first;
     queued = null;
+    final z = _zuletzt;
+    if (z != null && _besetzt(cell, z)) onBesetzt?.call(cell, z);
     return null;
   }
 }

@@ -24,6 +24,7 @@ import 'package:dreamfall/game/schaefchen.dart';
 import 'package:dreamfall/game/nebel_stau.dart';
 import 'package:dreamfall/game/sternchen.dart';
 import 'package:dreamfall/game/versteck.dart';
+import 'package:dreamfall/game/versteck_fund.dart';
 import 'package:dreamfall/game/wegweiser.dart';
 import 'package:dreamfall/game/world.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -739,6 +740,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     );
     session.onSchaefchenStern = () => Sfx.play(Sound.pling);
     session.onBettLichtstoss = (_) => Sfx.play(Sound.light);
+    // Grummel gefunden (11.4): Er kichert, dann schrumpft er im Licht.
+    session.onGrummelGefunden = () => Sfx.play(Sound.giggle);
+    session.onVersteckLicht = () => Sfx.play(Sound.light);
     // Stupser vor dem geschlossenen Tor (9.5): Tor wackelt, Schloss leuchtet.
     // Kein Effekt-Ton. (Sprache und Wegweiser: Teil d.)
     _torRegel = TorSprachRegel();
@@ -786,6 +790,14 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       BettComponent(session, layout, dreamWorld),
       _tor = TorComponent(session, layout, dreamWorld, () => _animRuht),
       LevelObjectsComponent(session, layout, decor),
+      VersteckFundComponent(
+        session,
+        layout,
+        stufe: levelGrummelStufe,
+        begleiter: begleiter,
+        items: _getragen,
+        phaseAn: nebel.phaseAn,
+      ),
       SternchenComponent(session, layout, dreamWorld),
       SternHuepferComponent(sternEffekte, layout, _bildschirmOrt),
       DwellersComponent(layout, dreamWorld, _seed, _visible),

@@ -34,9 +34,13 @@ int versteckHub(int r) {
   return (m.dx.round() + weg, m.dy.round() + 8 - versteckHub(r));
 }
 
-/// Ansage des Verstecks, `null`, solange dort niemand sitzt.
-String? versteckAnsage(LevelSession session) =>
-    session.versteck.lugt ? 'Da lugt jemand hervor' : null;
+/// Ansage des Verstecks, `null`, solange dort niemand sitzt. Nach dem Finden
+/// bleibt sie bis zum Ende des Durchgangs.
+String? versteckAnsage(LevelSession session) => session.versteck.gefunden
+    ? 'Grummel gefunden'
+    : session.versteck.lugt
+    ? 'Da lugt jemand hervor'
+    : null;
 
 /// Zeichnet Grummel im Versteck unter den Wänden. Mit [oben] nur das, was
 /// über die Zelle hinausragt und vor der oberen Wand liegt: Zipfelmütze,
@@ -61,7 +65,7 @@ class VersteckComponent extends Component {
   final bool oben;
 
   /// Radius im Versteck, wie sonst an der Nebelkante.
-  int get radius => spriteRadius(groesseImLevel(stufe, session.solved.length));
+  int get radius => spriteRadius(session.grummelGroesse(stufe));
 
   @override
   void render(Canvas canvas) {

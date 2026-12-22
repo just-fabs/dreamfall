@@ -5,6 +5,7 @@ import 'package:dreamfall/core/abgabe.dart';
 import 'package:dreamfall/core/aufgaben_plaetze.dart';
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/fog.dart';
+import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/player_mover.dart';
@@ -59,6 +60,11 @@ class LevelSession {
     plan.maze.start,
     speed: balancing.playerCellsPerSecond,
     passable: _begehbar,
+    besetzt: _grummelSitzt,
+    onBesetzt: (_, _) {
+      _versteckBeginnt();
+      _findeGrummel();
+    },
   );
 
   final Set<Cell> solved = {};
@@ -382,14 +388,70 @@ class LevelSession {
   /// Nur dann taucht er sichtbar ab.
   bool Function()? grummelImBild;
 
+  /// Das Kind hat Grummel gefunden (für Ton und Sprache).
+  void Function()? onGrummelGefunden;
+
+  /// Er schrumpft, der Nebel weicht (für den Ton).
+  void Function()? onVersteckLicht;
+
+  /// So weit weicht der Nebel, wenn das Kind Grummel findet, in Reihen.
+  static const reihenFuerGrummel = 0.5;
+
+  /// Grummels Größe in Entwicklungsstufe [stufe] als Anteil von R (4.1), nach
+  /// dem Finden zusätzlich kleiner (11.4).
+  double grummelGroesse(int stufe) =>
+      (status == LevelStatus.won
+          ? groesseAmAusgang(stufe)
+          : groesseImLevel(stufe, solved.length)) *
+      (versteck.geschrumpft ? fundFaktor : 1);
+
+  /// Kann das Versteckspiel jetzt beginnen?
+  bool get _versteckMoeglich {
+    final platz = versteck.platz;
+    return platz != null &&
+        !versteck.begonnen &&
+        !doorOpen &&
+        !unterNebel(platz);
+  }
+
   /// Die Figur hat das offene Tor-Feld nach oben verlassen.
   void _versteckBeginnt() {
-    final platz = versteck.platz;
-    if (platz == null || doorOpen || unterNebel(platz)) return;
+    if (!_versteckMoeglich) return;
     versteck.beginne(
       abtauchen: !animationenAus && (grummelImBild?.call() ?? false),
     );
   }
+
+  /// Grummel sitzt in der Zelle neben [c], die Figur bleibt davor stehen.
+  /// Über dem Tor gilt das schon in dem Schritt, in dem er sich versteckt.
+  bool _grummelSitzt(Cell c, Direction d) =>
+      versteck.platz != null &&
+      plan.maze.neighbor(c, d) == versteck.platz &&
+      (versteck.aktiv || (c == plan.maze.torOben && _versteckMoeglich));
+
+  /// Die Zelle, von der aus das Kind Grummel findet.
+  late final Cell? _vorVersteck = switch (versteck.platz) {
+    null => null,
+    final p => plan.maze.neighbor(p, _ausgaenge(p).single),
+  };
+
+  /// Ist sie der Abzweig, findet ihn dort erst ein Wisch in seine Richtung.
+  late final bool _amAbzweig = _ausgaenge(_vorVersteck!).length > 2;
+
+  Iterable<Direction> _ausgaenge(Cell c) =>
+      Direction.values.where((d) => plan.maze.isOpen(c, d));
+
+  void _findeGrummel() {
+    if (paused) return;
+    if (versteck.finde()) onGrummelGefunden?.call();
+  }
+
+  void _versteckEndet() {
+    if (versteck.beende().licht) _nebelWeichtFuerGrummel();
+  }
+
+  void _nebelWeichtFuerGrummel() =>
+      fog.pushBack(reihenFuerGrummel * fog.reihenzeit);
 
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
@@ -406,6 +468,7 @@ class LevelSession {
     }
     _letzteZelle = c;
     sammleSternchen(c);
+    if (c == _vorVersteck && !_amAbzweig) _findeGrummel();
     // Auch wenn ein großer Schritt über die Kreuzung hinausführt.
     _laternenAnzuenden(c.x.toDouble(), c.y.toDouble());
     _schaefchenWecken(c.x.toDouble(), c.y.toDouble());
@@ -438,7 +501,10 @@ class LevelSession {
       _laternen.uhrenWeiter(dt * 1000);
       herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
       _abgabenWeiter(dt * 1000);
-      versteck.weiter(dt * 1000);
+      if (versteck.weiter(dt * 1000, ruhig: animationenAus).licht) {
+        _nebelWeichtFuerGrummel();
+        onVersteckLicht?.call();
+      }
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -474,7 +540,7 @@ class LevelSession {
         if (plan.crystals.contains(c) && !solved.contains(c)) {
           activePuzzle = c;
           // Beim Schrumpfen nach Rätsel 2 sitzt er wieder an der Kante.
-          if (c == plan.crystals.last) versteck.beende();
+          if (c == plan.crystals.last) _versteckEndet();
           onPuzzleReached?.call(c);
           break;
         }
@@ -499,7 +565,10 @@ class LevelSession {
     fog.update(dt);
     _spurVerwehen();
     final platz = versteck.platz;
-    if (platz != null && unterNebel(platz)) versteck.beende();
+    // Ist er schon gefunden, laufen die Phasen unter dem Nebel zu Ende.
+    if (platz != null && !versteck.gefunden && unterNebel(platz)) {
+      versteck.beende();
+    }
     // Im Rätsel stehen ihre Uhren, vor dem Nebel weichen sie trotzdem.
     herde.aufstellen(
       imRaetsel ? 0 : dt * 1000,

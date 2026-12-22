@@ -48,6 +48,10 @@ double groesseImLevel(int stufe, int geloeste) {
 /// Größe an der Tür/Gutes-Ende-Karte: 30 % von `s(e)` (4.1).
 double groesseAmAusgang(int stufe) => startGroesse(stufe) * 0.30;
 
+/// Hat das Kind Grummel im Versteck gefunden, ist er bis zum Ende des Levels
+/// zusätzlich um diesen Faktor kleiner (11.4).
+const fundFaktor = 0.85;
+
 /// Sprite-Radius zu einem Größenanteil, nie unter [grummelMinRadius].
 int spriteRadius(double faktor) =>
     max(grummelMinRadius, (grummelReferenzRadius * faktor).round());
