@@ -5,10 +5,6 @@ library;
 // `build/screenshots/la-b2-*.png`, je Zustand ein Ausschnitt um die Kreuzung
 // und das ganze Handy-Bild.
 
-import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
 import 'package:dreamfall/audio/sfx.dart';
 import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/setup.dart';
@@ -18,72 +14,14 @@ import 'package:dreamfall/main.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/laternen.dart';
-
-const _outDir = 'build/screenshots';
+import 'helpers/spiel_bild.dart';
 
 Future<void> _frames(WidgetTester tester, int n, [int ms = 16]) async {
   for (var i = 0; i < n; i++) {
     await tester.pump(Duration(milliseconds: ms));
-  }
-}
-
-/// Ein Bild des Spiels, abfragbar in Welt-Pixeln.
-class _Bild {
-  _Bild(this.g, this.img, this.daten, this.dpr);
-
-  final DreamfallGame g;
-  final ui.Image img;
-  final ByteData daten;
-  final double dpr;
-
-  double get n => g.camera.viewfinder.zoom * dpr;
-
-  Offset punkt(double wx, double wy) {
-    final p = g.camera.viewfinder.position;
-    return Offset(
-      (wx - p.x) * n + g.size.x / 2 * dpr,
-      (wy - p.y) * n + g.size.y / 2 * dpr,
-    );
-  }
-
-  /// Farbe des Welt-Pixels ([wx], [wy]); er muss im Bild liegen.
-  Color farbe(double wx, double wy) {
-    final o = punkt(wx + 0.5, wy + 0.5);
-    expect(o.dx, inInclusiveRange(0, img.width - 1), reason: 'im Bild');
-    expect(o.dy, inInclusiveRange(0, img.height - 1), reason: 'im Bild');
-    final v = daten.getUint32((o.dy.floor() * img.width + o.dx.floor()) * 4);
-    return Color(((v & 0xFF) << 24) | (v >> 8));
-  }
-
-  Future<void> speichere(WidgetTester tester, String name, Rect welt) async {
-    await tester.runAsync(() async {
-      Directory(_outDir).createSync(recursive: true);
-      Future<void> datei(ui.Image i, String n) async {
-        final d = await i.toByteData(format: ui.ImageByteFormat.png);
-        File('$_outDir/$n.png').writeAsBytesSync(d!.buffer.asUint8List());
-      }
-
-      await datei(img, '$name-phone');
-      final r = Rect.fromPoints(
-        punkt(welt.left, welt.top),
-        punkt(welt.right, welt.bottom),
-      );
-      final rec = ui.PictureRecorder();
-      Canvas(rec).drawImageRect(
-        img,
-        r,
-        Offset.zero & r.size,
-        Paint()..filterQuality = FilterQuality.none,
-      );
-      await datei(
-        await rec.endRecording().toImage(r.width.round(), r.height.round()),
-        name,
-      );
-    });
   }
 }
 
@@ -122,29 +60,19 @@ void main() {
         height: 112,
       );
 
-      Future<_Bild> bild() async {
-        late _Bild b;
-        await tester.runAsync(() async {
-          final img =
-              await (key.currentContext!.findRenderObject()!
-                      as RenderRepaintBoundary)
-                  .toImage(pixelRatio: 3);
-          b = _Bild(g, img, (await img.toByteData())!, 3);
-        });
-        return b;
-      }
+      Future<SpielBild> bild() => SpielBild.von(tester, g, key);
 
       /// Glas (Zeile 5 des Sprites, linke Spalte) und Flammenkern oder Docht.
-      Color glas(_Bild b) => b.farbe(ort.dx + 2, ort.dy + 5);
-      Color docht(_Bild b) => b.farbe(ort.dx + 3, ort.dy + 6);
-      int licht(_Bild b) => [
+      Color glas(SpielBild b) => b.farbe(ort.dx + 2, ort.dy + 5);
+      Color docht(SpielBild b) => b.farbe(ort.dx + 3, ort.dy + 6);
+      int licht(SpielBild b) => [
         for (var y = -7; y <= 7; y++)
           for (var x = -7; x <= 7; x++)
             if (b.farbe(mitte.dx + x, mitte.dy + y) == hex('#fff6c2')) 1,
       ].length;
 
       /// Oberkante des Nebels in der Spalte der Kreuzung (sein Umriss).
-      int nebelkante(_Bild b) {
+      int nebelkante(SpielBild b) {
         for (var y = -20; y < 60; y++) {
           if (b.farbe(mitte.dx, mitte.dy + y) == hex('#4a2f1b')) return y;
         }

@@ -7,9 +7,12 @@ import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/items.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/core/tor_ansicht.dart';
+import 'package:dreamfall/game/laternen.dart';
+import 'package:dreamfall/game/nebel_form.dart';
 import 'package:dreamfall/game/world.dart';
 import 'package:dreamfall/game/world_tiles.dart';
 import 'package:dreamfall/pixel/grummel.dart';
+import 'package:dreamfall/pixel/laterne_sprite.dart' show LaternenBild;
 import 'package:dreamfall/pixel/nebel_farben.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/sprites.dart';
@@ -1036,7 +1039,8 @@ class FogComponent extends Component {
   double zyklusT = 0;
   double? _grummelX;
 
-  /// Zeit für die Wellen der Kante. Steht, solange eine Laterne den Nebel hält.
+  /// Zeit für die Wellen der Kante. Steht, solange das Licht einer Laterne
+  /// die Kante formt.
   double _wellenT = 0;
 
   double _faktor = 1;
@@ -1051,12 +1055,43 @@ class FogComponent extends Component {
   List<int> _bandPhasen = const [];
   int _bandX0 = 0;
   bool _bandStatisch = false;
+  double _bandZyklusT = 0;
   Paint? _bandPaint;
 
   /// Wie oft das Band neu gerendert wurde (Test: nicht in jedem Bild).
   int bandRenderCount = 0;
 
   double get fogTop => layout.cellCenter(0, session.fog.edge).dy + 4;
+
+  /// Die Laterne, an der der Nebel gerade steht, und was von ihr zu sehen ist.
+  (Offset, LaternenAnsicht)? get _halt {
+    for (final s in session.laternen) {
+      if (!s.haeltNebel) continue;
+      final k = s.laterne.kreuzung;
+      return (
+        layout.cellCenter(k.x.toDouble(), k.y.toDouble()),
+        LaternenAnsicht.von(s, ruhig: session.animationenAus),
+      );
+    }
+    return null;
+  }
+
+  /// Form der Kante während eines Halts (Design-Spec 1.6), sonst `null`.
+  NebelForm? get form {
+    final h = _halt;
+    if (h == null) return null;
+    return NebelForm(
+      linie: fogTop.round(),
+      mitte: h.$1.dx.round(),
+      anteil: h.$2.kante,
+      welle: _welle,
+    );
+  }
+
+  /// Wolkenkante: Summe zweier Sinus, ± 5 px, nichts Spitzes (F24).
+  int _welle(int x) =>
+      (sin((x + _wellenT * 7) / 9) * 3.5 + sin((x - _wellenT * 4) / 5) * 1.5)
+          .round();
 
   /// Zielgröße als Anteil von R: Startgröße, je gelöstem Rätsel kleiner,
   /// an der offenen Tür 30 % (4.1).
@@ -1067,7 +1102,8 @@ class FogComponent extends Component {
   @override
   void update(double dt) {
     t += dt;
-    if (session.fog.halt == null) _wellenT += dt;
+    final halt = _halt;
+    if (halt == null || halt.$2.bild == LaternenBild.glut) _wellenT += dt;
     if (!animationenAus) zyklusT += dt;
     final m = session.mover;
     final px = layout.cellCenter(m.x, m.y).dx;
@@ -1113,6 +1149,15 @@ class FogComponent extends Component {
   void _bandAktualisieren(int x0, int x1) {
     final statisch = animationenAus;
     final n = x1 - x0 + 1;
+    // Im Halt fragen Stau und Nebel im selben Bild danach.
+    if (_band != null &&
+        _bandX0 == x0 &&
+        _bandStatisch == statisch &&
+        _bandZyklusT == zyklusT &&
+        _bandPhasen.length == n * 4) {
+      return;
+    }
+    _bandZyklusT = zyklusT;
     final phasen = List<int>.filled(n * 4, 0);
     var gleich =
         _band != null &&
@@ -1171,6 +1216,100 @@ class FogComponent extends Component {
       );
   }
 
+  /// Füllung und Kante. Im Halt mit [form], dann nur die Zeilen ab [ab] und
+  /// über [bis].
+  void _zeichneKante(
+    Canvas canvas,
+    int x0,
+    int x1,
+    double yEnd, {
+    NebelForm? form,
+    int? ab,
+    int? bis,
+  }) {
+    final g = Px(canvas);
+    final umriss = hex(nebelUmrissHex);
+    final linie = fogTop.round();
+    // Je eine Spalte mehr, für die Flanken am Rand.
+    final tops = [
+      for (var x = x0 - 1; x <= x1 + 1; x++)
+        form == null ? linie + _welle(x) : form.kante(x),
+    ];
+    bool drin(int y) => (ab == null || y >= ab) && (bis == null || y < bis);
+
+    // Füllung: opak, Kachelband unter der Kante.
+    final unten = bis?.toDouble() ?? yEnd;
+    for (var x = x0; x <= x1; x++) {
+      final oben = max(tops[x - x0 + 1] + 2, ab ?? -0x7fffffff);
+      final hoehe = unten - oben;
+      if (hoehe > 0) {
+        canvas.drawRect(
+          Rect.fromLTWH(x.toDouble(), oben.toDouble(), 1, hoehe),
+          _bandPaint!,
+        );
+      }
+    }
+    // Kantenzeilen (nur diese ändern sich in jedem Bild): 1 px Umriss
+    // `#4a2f1b`, darunter 2 px helle Kantenfarbe der Phase. An einer steilen
+    // Flanke läuft der Umriss bis zur tieferen Nachbarspalte hinunter.
+    for (var x = x0; x <= x1; x++) {
+      final i = x - x0 + 1, top = tops[i];
+      final flanke = form == null
+          ? top - 1
+          : max(top - 1, max(tops[i - 1], tops[i + 1]) - 2);
+      for (var y = top - 1; y <= flanke; y++) {
+        if (drin(y)) g.px(x, y, umriss);
+      }
+      for (var y = max(top, flanke + 1); y < top + 2; y++) {
+        if (drin(y)) g.px(x, y, nebelPhasen[_phaseAn(x, y)].kante);
+      }
+    }
+    g.flush();
+
+    if (form == null || !form.steht) return;
+    for (final (dx, dy) in nebelStauWirbel) {
+      final wx = form.mitte + dx, wy = form.linie + dy;
+      final farbe = nebelPhasen[_phaseAn(wx, wy)].wirbel;
+      for (var y = wy; y < wy + 2; y++) {
+        if (!drin(y)) continue;
+        for (var x = max(x0, wx); x <= min(x1, wx + 1); x++) {
+          g.px(x, y, farbe);
+        }
+      }
+    }
+    g.flush();
+  }
+
+  /// Aufsteigende Nebelfetzen in der Kantenfarbe.
+  void _zeichneFetzen(Px g, int x0, int x1) {
+    for (var i = 0; i < 6; i++) {
+      final ph = (t * 0.35 + i * 0.17) % 1;
+      if (ph > 0.85) continue;
+      final wx =
+          x0 + hash2(i, 21) % max<int>(1, x1 - x0) + (sin(t + i) * 4).round();
+      final wy = (fogTop - 4 - ph * 26).round();
+      final c = nebelPhasen[_phaseAn(wx, wy)].kante;
+      g.rect(wx, wy, 3, 2, c);
+      g.px(wx + 1, wy - 1, c);
+    }
+  }
+
+  /// Alles über der Haltelinie, solange eine Laterne den Nebel hält: Stau und
+  /// Fetzen. Liegt unter der Figur (LA-34, `NebelStauComponent`).
+  void zeichneStau(Canvas canvas) {
+    final f = form;
+    if (f == null) return;
+    final v = visible();
+    if (f.linie - 30 > v.bottom) return;
+    final x0 = v.left.floor() - 1, x1 = v.right.ceil() + 1;
+    _bandAktualisieren(x0, x1);
+    // Die Fetzen steigen hinter dem Stau auf.
+    final g = Px(canvas);
+    _zeichneFetzen(g, x0, x1);
+    g.flush();
+    _zeichneKante(canvas, x0, x1, v.bottom + 4, form: f, bis: f.linie);
+  }
+
   @override
   void render(Canvas canvas) {
     final v = visible();
@@ -1179,43 +1318,10 @@ class FogComponent extends Component {
     final g = Px(canvas);
     final x0 = v.left.floor() - 1, x1 = v.right.ceil() + 1;
     final yEnd = v.bottom + 4;
-    final umriss = hex(nebelUmrissHex);
+    final f = form;
 
     _bandAktualisieren(x0, x1);
-
-    // Füllung: opak, Kachelband unter der welligen Kante.
-    final tops = <int, int>{};
-    for (var x = x0; x <= x1; x++) {
-      // Wolkenkante: Summe zweier Sinus, ± 5 px, nichts Spitzes (F24).
-      final wave =
-          (sin((x + _wellenT * 7) / 9) * 3.5 +
-                  sin((x - _wellenT * 4) / 5) * 1.5)
-              .round();
-      final top = top0.round() + wave;
-      tops[x] = top;
-      final hoehe = yEnd - (top + 2);
-      if (hoehe > 0) {
-        canvas.drawRect(
-          Rect.fromLTWH(
-            x.toDouble(),
-            (top + 2).toDouble(),
-            1,
-            hoehe.toDouble(),
-          ),
-          _bandPaint!,
-        );
-      }
-    }
-    // Kantenzeilen (nur diese ändern sich in jedem Bild): 1 px Umriss
-    // `#4a2f1b`, darunter 2 px helle Kantenfarbe der Phase.
-    for (var x = x0; x <= x1; x++) {
-      final top = tops[x]!;
-      g.px(x, top - 1, umriss);
-      for (var d = 0; d < 2; d++) {
-        g.px(x, top + d, nebelPhasen[_phaseAn(x, top + d)].kante);
-      }
-    }
-    g.flush();
+    _zeichneKante(canvas, x0, x1, yEnd, form: f, ab: f?.linie);
 
     // Wirbel: 7 weiche Blöcke aus 2 × 2 px in der helleren Wirbel-Farbe.
     for (var i = 0; i < 7; i++) {
@@ -1242,17 +1348,7 @@ class FogComponent extends Component {
         }
       }
     }
-    // aufsteigende Nebelfetzen in der Kantenfarbe
-    for (var i = 0; i < 6; i++) {
-      final ph = (t * 0.35 + i * 0.17) % 1;
-      if (ph > 0.85) continue;
-      final wx =
-          x0 + hash2(i, 21) % max<int>(1, x1 - x0) + (sin(t + i) * 4).round();
-      final wy = (top0 - 4 - ph * 26).round();
-      final c = nebelPhasen[_phaseAn(wx, wy)].kante;
-      g.rect(wx, wy, 3, 2, c);
-      g.px(wx + 1, wy - 1, c);
-    }
+    if (f == null) _zeichneFetzen(g, x0, x1);
     // 14 Funkel-Kreuze (3 px), wechseln alle 600 ms (stehen bei
     // „Animationen entfernen“).
     final schritt = (zyklusT / 0.6).floor();
@@ -1273,7 +1369,8 @@ class FogComponent extends Component {
 
     // Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
     final gx = (_grummelX ?? layout.width / 2).round();
-    final gy = top0.round() + 1;
+    // Im Halt sitzt er auf der gestauten Kante.
+    final gy = top0.round() + 1 + (f?.hub(gx) ?? 0);
     final rr = spriteRadius(_faktor);
     final nebelHier = nebelPhasen[_phaseAn(gx, gy)];
     drawGrummelStufe(
@@ -1307,13 +1404,21 @@ class FogComponent extends Component {
       }
     }
     // Der Nebel vor Grummels Saum: er löst sich darin auf.
-    g.rect(
-      gx - rr - 6,
-      gy + max(2, rr - 6),
-      2 * rr + 13,
-      12,
-      nebelHier.fuellung,
-    );
+    final sx = gx - rr - 6, sy = gy + max(2, rr - 6), sb = 2 * rr + 13;
+    if (f == null) {
+      g.rect(sx, sy, sb, 12, nebelHier.fuellung);
+    } else {
+      // In der Delle liegt die Kante tiefer als er. Dort schließt ihn die
+      // Kante selbst ab.
+      g.flush();
+      for (var x = sx; x < sx + sb; x++) {
+        if (f.kante(x) > sy - 3) {
+          _zeichneKante(canvas, x, x, sy + 12.0, form: f);
+        } else {
+          g.rect(x, sy, 1, 12, nebelHier.fuellung);
+        }
+      }
+    }
     g.flush();
   }
 }

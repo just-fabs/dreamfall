@@ -19,6 +19,7 @@ import 'package:dreamfall/core/wegweiser.dart';
 import 'package:dreamfall/game/components.dart';
 import 'package:dreamfall/game/glitzerspur.dart';
 import 'package:dreamfall/game/laternen.dart';
+import 'package:dreamfall/game/nebel_stau.dart';
 import 'package:dreamfall/game/sternchen.dart';
 import 'package:dreamfall/game/wegweiser.dart';
 import 'package:dreamfall/game/world.dart';
@@ -726,6 +727,14 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     final ebenen = renderStaticLayers(layout, plan, dreamWorld, decor);
     _player = PlayerComponent(session, layout, _kid, dreamWorld)..update(0);
     _flash = FlashComponent();
+    final nebel = FogComponent(
+      session,
+      layout,
+      _visible,
+      stufe: levelGrummelStufe,
+      begleiter: begleiter,
+      items: _getragen,
+    );
     world.addAll([
       StaticWorldComponent(ebenen.boden, priority: -2),
       GlitzerspurComponent(GlitzerSpur(session, layout), dreamWorld),
@@ -737,17 +746,12 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       SternchenComponent(session, layout, dreamWorld),
       SternHuepferComponent(sternEffekte, layout, _bildschirmOrt),
       DwellersComponent(layout, dreamWorld, _seed, _visible),
+      NebelStauComponent(nebel),
       BuddyComponent(_player, _buddy, dreamWorld),
       _player,
       FirefliesComponent(layout, _seed, _visible, dreamWorld),
-      FogComponent(
-        session,
-        layout,
-        _visible,
-        stufe: levelGrummelStufe,
-        begleiter: begleiter,
-        items: _getragen,
-      ),
+      nebel,
+      LichtglockeComponent(session, layout, dreamWorld, () => nebel.form),
       _flash,
       TorFadenComponent(
         session,
