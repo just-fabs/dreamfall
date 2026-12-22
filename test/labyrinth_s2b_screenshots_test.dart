@@ -302,7 +302,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
-        child: DreamfallApp(seed: 13, startLevel: 5, setup: _kid),
+        child: DreamfallApp(seed: 10, startLevel: 5, setup: _kid),
       ),
     );
     await _frames(tester, 30);
