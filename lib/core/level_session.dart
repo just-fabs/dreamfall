@@ -388,6 +388,9 @@ class LevelSession {
   /// Nur dann taucht er sichtbar ab.
   bool Function()? grummelImBild;
 
+  /// Grummel versteckt sich, höchstens einmal je Durchgang (für die Sprache).
+  void Function()? onVersteckBeginnt;
+
   /// Das Kind hat Grummel gefunden (für Ton und Sprache).
   void Function()? onGrummelGefunden;
 
@@ -420,6 +423,7 @@ class LevelSession {
     versteck.beginne(
       abtauchen: !animationenAus && (grummelImBild?.call() ?? false),
     );
+    onVersteckBeginnt?.call();
   }
 
   /// Grummel sitzt in der Zelle neben [c], die Figur bleibt davor stehen.

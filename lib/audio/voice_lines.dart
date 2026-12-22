@@ -237,6 +237,17 @@ abstract final class VoiceLine {
   static const mgWasPasstNichtS2 = 'mg_wasPasstNicht_s2';
   static const mgWasPasstNichtKurz = 'mg_wasPasstNicht_kurz';
   static const schattenAha = 'schatten_aha';
+  static const levelLaterne = 'level_laterne';
+  static const levelSchafTor = 'level_schaf_tor';
+  static const levelSchafTuer = 'level_schaf_tuer';
+  static const levelSchafBett = 'level_schaf_bett';
+  static const versteckStart = 'versteck_start';
+  static const versteckGefunden = 'versteck_gefunden';
+  static const versteckGefundenKurz = 'versteck_gefunden_kurz';
+  static const sterne7 = 'sterne_7';
+  static const sterne8 = 'sterne_8';
+  static const schaefchenBett1 = 'schaefchen_bett_1';
+  static const schaefchenBett2 = 'schaefchen_bett_2';
 }
 
 /// Anzeigetext je ID (`\n` = Zeilenumbruch), dieselbe Quelle wie der Ton.
@@ -469,6 +480,17 @@ const Map<String, String> voiceLineText = {
   'mg_wasPasstNicht_s2': 'Eins ist anders:\nArt, Richtung, Zahl\noder Größe. Welches\npasst nicht?',
   'mg_wasPasstNicht_kurz': 'Was passt nicht?',
   'schatten_aha': 'Siehst du? Es war\nnur ein Schatten!',
+  'level_laterne': 'Die Laterne brennt!\nHier bleibt der\nNebel kurz stehen.',
+  'level_schaf_tor': 'Ein Schäfchen!\nEs läuft dir nach.\nNimm es mit durchs\nTor!',
+  'level_schaf_tuer': 'Ein Schäfchen!\nEs läuft dir nach.\nNimm es mit durch\ndie Tür!',
+  'level_schaf_bett': 'Schlaf gut,\nSchäfchen! Das gibt\nLicht gegen den\nNebel.',
+  'versteck_start': '{N} spielt\nVerstecken!',
+  'versteck_gefunden': 'Gefunden!\nEr kichert und wird\nein Stück kleiner.',
+  'versteck_gefunden_kurz': 'Gefunden!',
+  'sterne_7': 'Du bekommst sieben\nMut-Sterne!',
+  'sterne_8': 'Du bekommst acht\nMut-Sterne!',
+  'schaefchen_bett_1': 'Ein Schäfchen\nschläft jetzt\nim Bett!',
+  'schaefchen_bett_2': 'Zwei Schäfchen\nschlafen jetzt\nim Bett!',
 };
 
 /// IDs, die die Audiodatei einer anderen ID mitnutzen.

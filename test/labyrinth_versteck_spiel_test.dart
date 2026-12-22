@@ -55,7 +55,7 @@ void main() {
   }
 
   testWidgets('LA-41: Er taucht ab, wenn die Kante im Bild ist, sonst sitzt er '
-      'gleich im Versteck; kein Ton, kein Satz', (tester) async {
+      'gleich im Versteck; kein Ton, nur die Ansage', (tester) async {
     var g = await vorDemTor(tester);
     audio.played.clear();
     stimme.gesagt.clear();
@@ -64,7 +64,11 @@ void main() {
     await rig.frames(tester, 26);
     expect(g.session.versteck.lugt, isTrue);
     expect(audio.played, isEmpty);
-    expect(stimme.gesagt, isEmpty);
+    // Die Ansage zum Versteckspiel (LA-49).
+    expect(stimme.gesagt.where((id) => !id.startsWith('level_')), [
+      'name_grummel',
+      'versteck_start',
+    ]);
 
     g = await vorDemTor(tester, reihen: 7);
     await bisVersteckt(tester, g);

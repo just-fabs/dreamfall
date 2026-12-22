@@ -325,8 +325,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   final void Function(int torHinweise)? onTorHinweisGezaehlt;
 
   /// Zähler des Profils wie [torHinweise] (UX-Spec 11.8): Level, in denen
-  /// `level_laterne`, ein `level_schaf_*` bzw. `versteck_start` lief. Hier nur
-  /// der Weg vom und zum Profil, noch zählt sie niemand hoch.
+  /// `level_laterne`, ein `level_schaf_*` bzw. `versteck_start` lief.
   int laterneHinweise;
   int schafHinweise;
   int versteckHinweise;
@@ -423,6 +422,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   /// `torHinweise` am Levelanfang: Der Satz läuft nur, solange er < 3 war.
   int _torHinweiseVorLevel = 0;
 
+  /// Sprach-Regeln zu Laterne, Schäfchen und Versteck für dieses Level.
+  late AufgabenSprachRegel _aufgabenRegel;
+
   /// Einmalige Anlässe für den Wegweiser, im nächsten Bild verbraucht.
   bool _torStartet = false;
   bool _torBlitz = false;
@@ -459,6 +461,11 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       _hinweisLevel = level;
       _torAufGesprochen = false;
       _torHinweiseVorLevel = torHinweise;
+      _aufgabenRegel = AufgabenSprachRegel(
+        laterneHinweise: laterneHinweise,
+        schafHinweise: schafHinweise,
+        versteckHinweise: versteckHinweise,
+      );
       _hinweiseVorLevel = hinweiseGesehen;
       _hinweisGeplant.clear();
       _hinweisGezaehlt = false;
@@ -568,16 +575,23 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     );
   }
 
+  /// Die Figur ist unterwegs: Die Uhren der Sprach-Regeln laufen.
+  bool get _spracheAktiv =>
+      session.status == LevelStatus.playing &&
+      !session.paused &&
+      currentPuzzle == null &&
+      !pausiert &&
+      !overlays.isActive(Overlays.atem);
+
+  bool get _torAufErlaubt =>
+      _torHinweiseVorLevel < torHinweiseMax &&
+      !_torAufGesprochen &&
+      !_torAufEntfallen;
+
   /// Sprach-Regeln am Tor (L3-12, L3-13): `level_tor_zu` beim ersten Stupser,
   /// `level_tor_auf` nach Lob-Kette plus 300 ms. Beide nur, wenn keine Stimme
-  /// läuft.
-  void _torSpracheUpdate(double dt) {
-    final aktiv =
-        session.status == LevelStatus.playing &&
-        !session.paused &&
-        currentPuzzle == null &&
-        !pausiert &&
-        !overlays.isActive(Overlays.atem);
+  /// läuft. Gibt `true` zurück, wenn ein Satz gesprochen wurde.
+  bool _torSpracheUpdate(double dt) {
     if (session.torOeffnenMs != null &&
         session.plan.maze.torReihe != null &&
         !session.plan.imUnterenRaum(session.mover.cell)) {
@@ -585,18 +599,50 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     }
     final id = _torRegel.update(
       dt * 1000,
-      aktiv: aktiv,
+      aktiv: _spracheAktiv,
       stumm: Sprache.stumm,
       spricht: Sprache.spricht,
       torOeffnet: session.torOeffnenMs != null,
-      aufErlaubt:
-          _torHinweiseVorLevel < torHinweiseMax &&
-          !_torAufGesprochen &&
-          !_torAufEntfallen,
+      aufErlaubt: _torAufErlaubt,
     );
-    if (id == null) return;
+    if (id == null) return false;
     Sprache.sage(id);
     if (id == VoiceLine.levelTorAuf) _torAufGesprochen = true;
+    return true;
+  }
+
+  /// Hinweissätze zu Laterne, Schäfchen und Versteck (11.5). Die Sätze am Tor
+  /// gehen vor, auch ein `level_tor_auf`, das noch aussteht.
+  void _aufgabenSpracheUpdate(double dt, {required bool torSatz}) {
+    final versteck = session.versteck;
+    final satz = _aufgabenRegel.update(
+      dt * 1000,
+      aktiv: _spracheAktiv,
+      stumm: Sprache.stumm,
+      spricht: Sprache.spricht,
+      torSatzZuerst:
+          torSatz || (session.torOeffnenMs != null && _torAufErlaubt),
+      grummelVersteckt: versteck.aktiv && !versteck.gefunden,
+    );
+    if (satz == null) return;
+    if (satz == AufgabenSatz.versteckStart) {
+      Sprache.sageVersteckStart(albtraumName);
+    } else {
+      Sprache.sage(satz.id);
+    }
+  }
+
+  /// Levelende: Jeder Zähler steigt um 1, wenn sein Satz lief (11.8).
+  void _zaehleAufgabenHinweise() {
+    if (_aufgabenRegel.laterneGehoert) {
+      onLaterneHinweisGezaehlt?.call(++laterneHinweise);
+    }
+    if (_aufgabenRegel.schafGehoert) {
+      onSchafHinweisGezaehlt?.call(++schafHinweise);
+    }
+    if (_aufgabenRegel.versteckGehoert) {
+      onVersteckHinweisGezaehlt?.call(++versteckHinweise);
+    }
   }
 
   /// Weltpunkt der Schild-Mitte, solange der Wegweiser auf das Tor zeigt: Ende
@@ -737,6 +783,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     // Kristall erreicht → Minigame öffnet sich, Nebel läuft weiter.
     session.onPuzzleReached = (crystal) {
       Sfx.play(Sound.crystal);
+      _aufgabenRegel.verwerfe();
       final i = plan.crystals.indexOf(crystal);
       _openPuzzle(plan.puzzleTypes[i]);
     };
@@ -749,23 +796,33 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       Sfx.play(Sound.pling);
       sternEffekte.start(stern, ruhig: animationenAus);
     };
+    _aufgabenRegel.neuerDurchgang();
     // Laterne (11.3): Ton beim Anzünden, die Figur hält nicht an.
-    session.onLaterneAngezuendet = (_) => Sfx.play(Sound.laterne);
+    session.onLaterneAngezuendet = (_) {
+      Sfx.play(Sound.laterne);
+      _aufgabenRegel.laterneAn();
+    };
     // Schäfchen (11.2): Ton beim Aufwachen, die Figur hält nicht an.
-    session.onSchaefchenWach = (_) => Sfx.play(Sound.maeh);
+    session.onSchaefchenWach = (schaf) {
+      Sfx.play(Sound.maeh);
+      _aufgabenRegel.schafWach(untererRaum: plan.imUnterenRaum(schaf.platz));
+    };
     // Abgabe am Tor: je Schäfchen ein Stern, dann der Lichtstoß am Bett.
-    session.onSchaefchenAbgabe = (abgabe) => sternEffekte.startSchaefchen(
-      abgabe,
-      [
+    session.onSchaefchenAbgabe = (abgabe) {
+      _aufgabenRegel.schafImBett();
+      sternEffekte.startSchaefchen(abgabe, [
         for (final s in session.herde.schafeVon(abgabe))
           schafSternOrt(layout, session, s),
-      ],
-      ruhig: animationenAus,
-    );
+      ], ruhig: animationenAus);
+    };
     session.onSchaefchenStern = () => Sfx.play(Sound.pling);
     session.onBettLichtstoss = (_) => Sfx.play(Sound.light);
     // Grummel gefunden (11.4): Er kichert, dann schrumpft er im Licht.
-    session.onGrummelGefunden = () => Sfx.play(Sound.giggle);
+    session.onVersteckBeginnt = _aufgabenRegel.versteckBeginnt;
+    session.onGrummelGefunden = () {
+      Sfx.play(Sound.giggle);
+      _aufgabenRegel.grummelGefunden();
+    };
     session.onVersteckLicht = () => Sfx.play(Sound.light);
     // Stupser vor dem geschlossenen Tor (9.5): Tor wackelt, Schloss leuchtet.
     // Kein Effekt-Ton. (Sprache und Wegweiser: Teil d.)
@@ -942,7 +999,8 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
         torMs != null &&
         (_torMsVorher ?? -1) < wegweiserTorBlitzMs &&
         torMs >= wegweiserTorBlitzMs;
-    _torSpracheUpdate(step);
+    final torSatz = _torSpracheUpdate(step);
+    _aufgabenSpracheUpdate(step, torSatz: torSatz);
     for (final ton in torToene(_torMsVorher, torMs)) {
       Sfx.play(ton);
     }
@@ -1298,6 +1356,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       torHinweise++;
       onTorHinweisGezaehlt?.call(torHinweise);
     }
+    _zaehleAufgabenHinweise();
     final letztes = level >= balancing.lastLevel;
     final geschenk = !letztes && !beschenkteLevel.contains(level);
     final ausschluss = <String>{..._letzteAngebote, ?letztesItem};

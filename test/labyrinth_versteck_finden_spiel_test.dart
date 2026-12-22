@@ -62,26 +62,28 @@ void main() {
   }
 
   for (final ruhig in [false, true]) {
-    testWidgets('LA-55, LA-51: Kichern bei 0 ms, Licht bei 500 ms, sonst kein '
-        'Ton und kein Satz${ruhig ? ', auch ohne Animationen' : ''}', (
-      tester,
-    ) async {
-      final g = await vorGrummel(tester);
-      animationenAusOverride = ruhig;
-      await tester.pump(_bild);
-      await bisGefunden(tester, g);
-      expect(audio.played, [Sound.giggle]);
-      var ms = 0;
-      while (audio.played.length == 1) {
+    testWidgets(
+      'LA-55, LA-51: Kichern bei 0 ms, Licht bei 500 ms, sonst kein '
+      'Ton, nur der Satz zum Finden${ruhig ? ', auch ohne Animationen' : ''}',
+      (tester) async {
+        final g = await vorGrummel(tester);
+        animationenAusOverride = ruhig;
         await tester.pump(_bild);
-        ms += 16;
-      }
-      expect(ms, inInclusiveRange(500, 516));
-      await rig.frames(tester, 100);
-      expect(audio.played, [Sound.giggle, Sound.light]);
-      expect(stimme.gesagt, isEmpty);
-      expect(g.session.versteck.aktiv, isFalse);
-    });
+        await bisGefunden(tester, g);
+        expect(audio.played, [Sound.giggle]);
+        var ms = 0;
+        while (audio.played.length == 1) {
+          await tester.pump(_bild);
+          ms += 16;
+        }
+        expect(ms, inInclusiveRange(500, 516));
+        await rig.frames(tester, 100);
+        expect(audio.played, [Sound.giggle, Sound.light]);
+        // Der Satz zum Finden, ab 700 ms (LA-49).
+        expect(stimme.gesagt.last, 'versteck_gefunden');
+        expect(g.session.versteck.aktiv, isFalse);
+      },
+    );
   }
 
   testWidgets('Semantik: „Da lugt jemand hervor“, dann „Grummel gefunden“', (

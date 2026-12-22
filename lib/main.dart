@@ -822,10 +822,12 @@ class _DreamfallAppState extends State<DreamfallApp>
             final s = game.session.schaefchenAbgegeben;
             return MessageCard(
               game: game,
-              // Spec 6.2: `level_geschafft` → `sterne_N` → `sterne_gefunden_f`.
+              // Spec 11.6: `level_geschafft` → `sterne_N` →
+              // `sterne_gefunden_f` → `schaefchen_bett_s`.
               sprechen: () => Sprache.sageGeschafft(
                 r + f + s,
                 funde: f,
+                schaefchen: s,
                 hilfeZurueck: game.hilfeErstattet,
               ),
               title: 'Guten Morgen!',

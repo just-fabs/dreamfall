@@ -40,9 +40,11 @@ void main() {
     // item_titel, item_ersetzt, schatz_titel, schatz_leer, items_neu).
     expect(
       vorhanden.length,
-      227,
+      238,
       reason: '145 + 18 + 40 + 1 (hilfe_zurueck, D15) + 4 (Stufe 2d: sterne_5, '
-          'sterne_6, sterne_gefunden_1/2) + 2 (Stufe 3d: level_tor_zu/auf) + 17 (Minispiele 2: 16 Erklärungen, schatten_aha)',
+          'sterne_6, sterne_gefunden_1/2) + 2 (Stufe 3d: level_tor_zu/auf) + 17 (Minispiele 2: 16 Erklärungen, schatten_aha) '
+          '+ 11 (Aufgaben im Labyrinth: level_laterne, 3 level_schaf_*, 3 versteck_*, '
+          'sterne_7/8, schaefchen_bett_1/2)',
     );
   });
 
@@ -68,7 +70,7 @@ void main() {
     const vorsilben =
         'finale|abspann|grummel|ende|elabel|sterne|lob|fehler|atem|mg|level|'
         'setup|taufe|profil|buch|pause|intro|hilfe|bs|name|sperre|uebergabe|'
-        'eingeholt|ton|item|ilabel|schatz';
+        'eingeholt|ton|item|ilabel|schatz|versteck|schaefchen';
     final muster = RegExp("'((?:$vorsilben)_[A-Za-z0-9_]+)'");
     final unbekannt = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
@@ -88,9 +90,11 @@ void main() {
         for (var s = 0; s < 3; s++) Sprache.minigameId(t, s),
         Sprache.minigameId(t, 0, kurz: true),
       ],
-      for (var n = 0; n <= 6; n++) 'sterne_$n',
+      for (var n = 0; n <= 8; n++) 'sterne_$n',
       'sterne_gefunden_1',
       'sterne_gefunden_2',
+      'schaefchen_bett_1',
+      'schaefchen_bett_2',
       for (final i in itemPool) i.sprechId!,
       for (final s in ItemSlot.values) s.sprechId,
       'item_titel',
