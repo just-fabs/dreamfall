@@ -435,8 +435,25 @@ class _DreamfallAppState extends State<DreamfallApp>
       torHinweise: p.torHinweise,
       onTorHinweisGezaehlt: (wert) =>
           unawaited(_v.torHinweisGezaehlt(p.slot, wert)),
-      onLevelEnde: (level, sterne, itemId, funde) =>
-          unawaited(_v.levelEnde(p.slot, level, sterne, itemId, funde: funde)),
+      laterneHinweise: p.laterneHinweise,
+      onLaterneHinweisGezaehlt: (wert) =>
+          unawaited(_v.laterneHinweisGezaehlt(p.slot, wert)),
+      schafHinweise: p.schafHinweise,
+      onSchafHinweisGezaehlt: (wert) =>
+          unawaited(_v.schafHinweisGezaehlt(p.slot, wert)),
+      versteckHinweise: p.versteckHinweise,
+      onVersteckHinweisGezaehlt: (wert) =>
+          unawaited(_v.versteckHinweisGezaehlt(p.slot, wert)),
+      onLevelEnde: (level, sterne, itemId, funde, schaefchen) => unawaited(
+        _v.levelEnde(
+          p.slot,
+          level,
+          sterne,
+          itemId,
+          funde: funde,
+          schaefchen: schaefchen,
+        ),
+      ),
       onAbspannFertig: () => unawaited(_abspannFertig(p.slot)),
       hilfen: p.hilfen,
       onHilfeGenutzt: () => unawaited(_v.hilfeVerbraucht(p.slot)),

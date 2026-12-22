@@ -120,7 +120,8 @@ class KeyValueProfilRepository implements ProfilRepository {
   /// [laden] die Sicherung versuchen kann.
   ///
   /// `schemaVersion` 1 wird dabei migriert (Items, 8.10), 2, 3 (Funde,
-  /// Tor-Hinweise, 9.7) und 4 (16 Einträge, Mischfelder) werden gelesen.
+  /// Tor-Hinweise, 9.7), 4 (16 Einträge, Mischfelder) und 5 (Schäfchen, 11.8)
+  /// werden gelesen.
   static List<Profil> profileAusText(String text) =>
       _lies(text).profile;
 

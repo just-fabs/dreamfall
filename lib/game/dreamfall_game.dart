@@ -220,6 +220,12 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     this.onHinweiseGezaehlt,
     this.torHinweise = 0,
     this.onTorHinweisGezaehlt,
+    this.laterneHinweise = 0,
+    this.onLaterneHinweisGezaehlt,
+    this.schafHinweise = 0,
+    this.onSchafHinweisGezaehlt,
+    this.versteckHinweise = 0,
+    this.onVersteckHinweisGezaehlt,
     this.onLevelEnde,
     this.onAbspannFertig,
     int? hilfen,
@@ -318,10 +324,28 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   /// Das Levelende zählt `torHinweise` hoch (Wert nach dem Zählen).
   final void Function(int torHinweise)? onTorHinweisGezaehlt;
 
+  /// Zähler des Profils wie [torHinweise] (UX-Spec 11.8): Level, in denen
+  /// `level_laterne`, ein `level_schaf_*` bzw. `versteck_start` lief. Hier nur
+  /// der Weg vom und zum Profil, noch zählt sie niemand hoch.
+  int laterneHinweise;
+  int schafHinweise;
+  int versteckHinweise;
+
+  /// Das Levelende zählt den Zähler hoch (Wert nach dem Zählen).
+  final void Function(int laterneHinweise)? onLaterneHinweisGezaehlt;
+  final void Function(int schafHinweise)? onSchafHinweisGezaehlt;
+  final void Function(int versteckHinweise)? onVersteckHinweisGezaehlt;
+
   /// Level-Ende gespeichert (UX-Spec (Vault) 8.10: „Item gewählt“): Level,
-  /// Mut-Sterne dieses Durchgangs (0–4) und die ID des Items (`null` bei
-  /// einem Level ohne Geschenk).
-  final void Function(int level, int sterne, String? itemId, int funde)?
+  /// Mut-Sterne dieses Durchgangs (0–4), die ID des Items (`null` bei einem
+  /// Level ohne Geschenk), gefundene Sternchen und Schäfchen (je 0–2).
+  final void Function(
+    int level,
+    int sterne,
+    String? itemId,
+    int funde,
+    int schaefchen,
+  )?
   onLevelEnde;
 
   /// Abspann zu Ende (4.9): Reise zählt, Mut-Buch kommt.
@@ -1294,6 +1318,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       level: level,
       sterne: min(4, mutSterneLevel),
       funde: session.sternchenGefunden,
+      schaefchen: session.schaefchenAbgegeben,
       angebot: angebot,
       letztesLevel: letztes,
       geschenk: geschenk,
@@ -1428,7 +1453,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   void _speichereLevelEnde(LevelEnde e) {
     if (!e.speichernFaellig) return;
     e.speichernFaellig = false;
-    onLevelEnde?.call(e.level, e.sterne, e.itemId, e.funde);
+    onLevelEnde?.call(e.level, e.sterne, e.itemId, e.funde, e.schaefchen);
   }
 
   void nextLevel() {

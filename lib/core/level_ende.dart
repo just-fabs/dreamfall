@@ -33,6 +33,7 @@ class LevelEnde {
     required this.level,
     required this.sterne,
     required this.funde,
+    required this.schaefchen,
     required this.angebot,
     required this.veraenderung,
     required this.station,
@@ -49,6 +50,7 @@ class LevelEnde {
     required int level,
     required int sterne,
     int funde = 0,
+    int schaefchen = 0,
     required List<Item> angebot,
     required bool letztesLevel,
     bool geschenk = true,
@@ -60,6 +62,7 @@ class LevelEnde {
       level: level,
       sterne: sterne,
       funde: funde.clamp(0, 2),
+      schaefchen: schaefchen.clamp(0, 2),
       angebot: wahl ? angebot : const [],
       veraenderung: veraenderung,
       station: letztesLevel
@@ -81,6 +84,10 @@ class LevelEnde {
   /// Gefundene Sternchen dieses Durchgangs (0–2). Wird zusammen mit
   /// [sterne] gespeichert, als bester Wert je Level (`fundeLevel`).
   final int funde;
+
+  /// Schäfchen dieses Durchgangs (0–2), am Tor abgegeben oder mit durch die
+  /// Tür gegangen. Wird wie [funde] gespeichert (`schaefchenLevel`).
+  final int schaefchen;
 
   /// Dieses Weltende hat eine Hilfe zurückgegeben (D15): Hinweis auf der
   /// Geschafft-Karte.

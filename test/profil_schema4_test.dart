@@ -71,10 +71,10 @@ void main() {
       expect(p.erklaerungen[MinigameType.memory], 0);
     });
 
-    test('Schema-4-Datei schreiben und lesen ergibt dasselbe', () {
+    test('Datei schreiben und lesen ergibt dasselbe', () {
       final alt = KeyValueProfilRepository.profileAusText(_text(_fixture()));
       final text = KeyValueProfilRepository.profileZuText(alt);
-      expect((jsonDecode(text) as Map)['schemaVersion'], 4);
+      expect((jsonDecode(text) as Map)['schemaVersion'], profilSchemaVersion);
       final neu = KeyValueProfilRepository.profileAusText(text);
       expect(
         jsonEncode([for (final p in neu) p.toJson()]),
@@ -82,8 +82,8 @@ void main() {
       );
     });
 
-    test('Schema 5 wird abgelehnt, 1 bis 4 nicht', () {
-      for (final v in [0, 5, 99]) {
+    test('Schema 6 wird abgelehnt, 1 bis 5 nicht', () {
+      for (final v in [0, 6, 99]) {
         expect(
           () => KeyValueProfilRepository.profileAusText(
             _text({'schemaVersion': v, 'profile': <Object?>[]}),
@@ -92,7 +92,7 @@ void main() {
           reason: 'Schema $v',
         );
       }
-      for (final v in [2, 3, 4]) {
+      for (final v in [1, 2, 3, 4, 5]) {
         expect(
           KeyValueProfilRepository.profileAusText(
             _text({'schemaVersion': v, 'profile': <Object?>[]}),
@@ -243,13 +243,13 @@ void main() {
       expect(stand.profile.first.naechstesLevel, 6);
     });
 
-    test('nach dem Laden steht es sofort im Speicher (Schema 4, .bak = alt)',
+    test('nach dem Laden steht es sofort im Speicher (neues Schema, .bak = alt)',
         () async {
       final text = _text(_fixture());
       final repo = InMemoryProfilRepository({key: text});
       await repo.laden();
       final doc = jsonDecode(repo.store.daten[key]!) as Map;
-      expect(doc['schemaVersion'], 4);
+      expect(doc['schemaVersion'], profilSchemaVersion);
       final s = gespeichert(repo);
       expect(s[1]!['neueSpieleAb'], 6);
       expect(s[1]!['durchlauf'], 0);

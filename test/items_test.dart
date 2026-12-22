@@ -720,8 +720,8 @@ void main() {
       expect(KeyValueProfilRepository.profileZuText(zweite), text2);
     });
 
-    test('unbekannte Schema-Version (0, 5) bleibt unlesbar', () {
-      for (final v in [0, 5, 99]) {
+    test('unbekannte Schema-Version (0, 6) bleibt unlesbar', () {
+      for (final v in [0, 6, 99]) {
         expect(
           () => KeyValueProfilRepository.profileAusText(
             dokument(v, [altesProfil(profil())]),

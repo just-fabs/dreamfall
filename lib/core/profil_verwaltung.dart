@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/einstellungen.dart';
@@ -148,18 +149,39 @@ class ProfilVerwaltung {
     ),
   );
 
+  /// Am Levelende: `level_laterne` lief in diesem Level (UX-Spec 11.8). Wie
+  /// [torHinweisGezaehlt], ebenso die beiden nächsten.
+  Future<void> laterneHinweisGezaehlt(int slot, int wert) => aendern(
+    slot,
+    (p) => p.copyWith(laterneHinweise: max(p.laterneHinweise, wert)),
+  );
+
+  /// Am Levelende: Ein `level_schaf_*` lief in diesem Level.
+  Future<void> schafHinweisGezaehlt(int slot, int wert) => aendern(
+    slot,
+    (p) => p.copyWith(schafHinweise: max(p.schafHinweise, wert)),
+  );
+
+  /// Am Levelende: `versteck_start` lief in diesem Level.
+  Future<void> versteckHinweisGezaehlt(int slot, int wert) => aendern(
+    slot,
+    (p) => p.copyWith(versteckHinweise: max(p.versteckHinweise, wert)),
+  );
+
   /// Level geschafft (vorerst beim „Geschafft“, gutes Ende kommt später).
   Future<void> levelGeschafft(
     int slot,
     int level,
     int sterne, {
     int funde = 0,
+    int schaefchen = 0,
   }) => aendern(
     slot,
     (p) => p.mitLevelGeschafft(
       level: level,
       sterne: sterne,
       funde: funde,
+      schaefchen: schaefchen,
       jetzt: _jetzt(),
     ),
   );
@@ -174,6 +196,7 @@ class ProfilVerwaltung {
     int sterne,
     String? itemId, {
     int funde = 0,
+    int schaefchen = 0,
   }) =>
       aendern(
         slot,
@@ -181,6 +204,7 @@ class ProfilVerwaltung {
           level: level,
           sterne: sterne,
           funde: funde,
+          schaefchen: schaefchen,
           itemId: itemId,
           jetzt: _jetzt(),
         ),
