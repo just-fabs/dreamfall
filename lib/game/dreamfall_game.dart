@@ -80,8 +80,9 @@ class HudData {
   /// Grummels Entwicklungsstufe im Level (0–8, ux-spec 4.1).
   final int grummelStufe;
 
-  /// Zähler „Sternchen gefunden“ (0 = unsichtbar, höchstens 2). Springt erst,
-  /// wenn der Stern im Zähler ankommt (9.3, Phase 3).
+  /// Zähler der Mut-Sterne unterwegs: gefundene Sternchen und am Tor
+  /// abgegebene Schäfchen (0 = unsichtbar, höchstens 4). Springt erst, wenn
+  /// der Stern im Zähler ankommt (9.3, Phase 3).
   final int sterne;
 
   /// Millisekunden seit dem Ankommen, solange der Stern im Zähler hüpft
@@ -719,6 +720,17 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     session.onLaterneAngezuendet = (_) => Sfx.play(Sound.laterne);
     // Schäfchen (11.2): Ton beim Aufwachen, die Figur hält nicht an.
     session.onSchaefchenWach = (_) => Sfx.play(Sound.maeh);
+    // Abgabe am Tor: je Schäfchen ein Stern, dann der Lichtstoß am Bett.
+    session.onSchaefchenAbgabe = (abgabe) => sternEffekte.startSchaefchen(
+      abgabe,
+      [
+        for (final s in session.herde.schafeVon(abgabe))
+          schafSternOrt(layout, session, s),
+      ],
+      ruhig: animationenAus,
+    );
+    session.onSchaefchenStern = () => Sfx.play(Sound.pling);
+    session.onBettLichtstoss = (_) => Sfx.play(Sound.light);
     // Stupser vor dem geschlossenen Tor (9.5): Tor wackelt, Schloss leuchtet.
     // Kein Effekt-Ton. (Sprache und Wegweiser: Teil d.)
     _torRegel = TorSprachRegel();
@@ -752,6 +764,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       LichtkreisComponent(session, layout, dreamWorld),
       StaticWorldComponent(ebenen.oben),
       LaternenComponent(session, layout, dreamWorld),
+      BettComponent(session, layout, dreamWorld),
       _tor = TorComponent(session, layout, dreamWorld, () => _animRuht),
       LevelObjectsComponent(session, layout, decor),
       SternchenComponent(session, layout, dreamWorld),
@@ -764,6 +777,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       nebel,
       LichtglockeComponent(session, layout, dreamWorld, () => nebel.form),
       _flash,
+      BettLichtComponent(session, layout),
       TorFadenComponent(
         session,
         layout,
@@ -1033,10 +1047,12 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       schaefchen: _hudSchaefchen,
       fluege: [
         for (final e in sternEffekte.aktiv)
-          if (e.ms >= sternHuepferMs &&
-              e.ms < sternFlugEndeMs &&
-              e.start != null)
-            SternFlug(e.start!.dx, e.start!.dy, e.ms.round()),
+          if (e.fliegt && e.start != null)
+            SternFlug(
+              e.start!.dx,
+              e.start!.dy,
+              sternHuepferMs + e.flugMs.round(),
+            ),
       ],
     );
   }

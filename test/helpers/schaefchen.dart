@@ -124,6 +124,57 @@ void haengeSenkrecht(LevelSession s, Cell unten, {int hoch = 2}) {
   bild(s, 0.016);
 }
 
+/// Löst Rätsel 1 auf der Stelle, das Tor beginnt sich zu öffnen.
+void loeseRaetsel1(LevelSession s) => s
+  ..activePuzzle = s.plan.crystals.first
+  ..solvePuzzle();
+
+/// Weckt die ersten [anzahl] Schäfchen (alle, wenn `null`) und stellt die
+/// Figur mit der Kette vor das offene Tor, [vonOben] auf das Feld darüber.
+void kommVorsTor(
+  LevelSession s, {
+  int? anzahl,
+  bool vonOben = false,
+  double dt = 0.016,
+}) {
+  final m = s.plan.maze;
+  loeseRaetsel1(s);
+  for (final c in s.plan.schaefchen.take(anzahl ?? 2)) {
+    laufeZu(s, c, dt: dt);
+    for (var t = 0.0; t < 0.8; t += dt) {
+      bild(s, dt);
+    }
+  }
+  while (!s.torOffen) {
+    bild(s, dt);
+  }
+  void still(Cell c) => s.mover
+    ..cell = c
+    ..moving = null
+    ..queued = null
+    ..progress = 0;
+  if (vonOben) {
+    // Drei Felder entfernt absetzen, dann hängt die Kette sauber dahinter.
+    final weit = m
+        .distancesFrom(m.torOben!)
+        .entries
+        .firstWhere(
+          (e) =>
+              e.value == 3 &&
+              e.key.y > m.torReihe! &&
+              !m.shortestPath(e.key, m.torOben!).any(s.plan.crystals.contains),
+        )
+        .key;
+    still(weit);
+    laufeZu(s, m.torOben!, dt: dt);
+    still(m.torOben!);
+  } else {
+    laufeZu(s, m.torUnten!, dt: dt);
+    still(m.torUnten!);
+  }
+  bild(s, dt);
+}
+
 /// Eigene Rechnung für den Weg der Figur: Punkte je Bild, dazu die Ecke, wenn
 /// sie zwischen zwei Bildern abgebogen ist.
 class WegMesser {

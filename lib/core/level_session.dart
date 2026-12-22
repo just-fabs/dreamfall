@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:dreamfall/core/abgabe.dart';
 import 'package:dreamfall/core/aufgaben_plaetze.dart';
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/fog.dart';
@@ -311,12 +312,74 @@ class LevelSession {
     }
   }
 
+  /// So weit weicht der Nebel je am Tor abgegebenem Schäfchen, in Reihen.
+  static const reihenJeSchaefchen = 0.5;
+
+  /// Zahl der Schäfchen, die in diesem Durchgang im Bett sind oder mit durch
+  /// die Tür gingen (0–2). Zählt ab dem Moment der Abgabe.
+  int get schaefchenAbgegeben => herde.abgegeben;
+
+  /// Die Figur hat das Tor-Feld verlassen, Schäfchen gehen ins Bett.
+  void Function(Abgabe abgabe)? onSchaefchenAbgabe;
+
+  /// Über einem Schäfchen im Bett springt ein Stern hoch (für den Ton).
+  void Function()? onSchaefchenStern;
+
+  /// Lichtstoß am Bett, der Nebel weicht.
+  void Function(Abgabe abgabe)? onBettLichtstoss;
+
+  bool _imTorFeld = false;
+
+  /// Die Figurmitte ist auf der offenen Tor-Kachel, der mittleren Hälfte der
+  /// Verbindung zwischen den Feldern unter und über dem Tor.
+  bool get _aufTorFeld {
+    final d = mover.moving;
+    if (!hatTor || !torOffen || d == null) return false;
+    return mover.progress > 0.25 &&
+        mover.progress < 0.75 &&
+        _istTor(mover.cell, plan.maze.neighbor(mover.cell, d));
+  }
+
+  bool _istTor(Cell a, Cell b) {
+    final u = plan.maze.torUnten, o = plan.maze.torOben;
+    return (a == u && b == o) || (a == o && b == u);
+  }
+
+  void _torFeldPruefen() {
+    final drauf = _aufTorFeld;
+    if (_imTorFeld && !drauf) _amTorAbgeben();
+    _imTorFeld = drauf;
+  }
+
+  void _amTorAbgeben() {
+    final a = herde.amTorAbgeben(ruhig: animationenAus);
+    if (a != null) onSchaefchenAbgabe?.call(a);
+  }
+
+  void _abgabenWeiter(double ms) {
+    for (final a in herde.abgaben) {
+      final faellig = a.weiter(ms);
+      for (var i = 0; i < faellig.sterne; i++) {
+        onSchaefchenStern?.call();
+      }
+      if (faellig.licht) {
+        fog.pushBack(a.anzahl * reihenJeSchaefchen * fog.reihenzeit);
+        onBettLichtstoss?.call(a);
+      }
+    }
+  }
+
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
     if (d == 1) {
       final st = Strecke(_letzteZelle, c);
       _spur.add(st);
       _reich[st] = (0.0, 1.0);
+      if (_istTor(_letzteZelle, c)) {
+        // Auch wenn ein großer Schritt das Tor-Feld überspringt.
+        _imTorFeld = false;
+        _amTorAbgeben();
+      }
     }
     _letzteZelle = c;
     sammleSternchen(c);
@@ -351,6 +414,7 @@ class LevelSession {
     if (!imRaetsel) {
       _laternen.uhrenWeiter(dt * 1000);
       herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
+      _abgabenWeiter(dt * 1000);
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -379,6 +443,7 @@ class LevelSession {
       for (final c in arrived) {
         _zelleErreicht(c);
         if (c == plan.maze.exit && doorOpen) {
+          herde.durchDieTuer();
           status = LevelStatus.won;
           return;
         }
@@ -388,6 +453,7 @@ class LevelSession {
           break;
         }
       }
+      _torFeldPruefen();
       _laternenAnzuenden(mover.x, mover.y);
       _schaefchenWecken(mover.x, mover.y);
       _betritt();

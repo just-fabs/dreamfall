@@ -199,8 +199,8 @@ class _HudState extends State<Hud> with SingleTickerProviderStateMixin {
                     12,
                     fitText('Level ${d.level}', pixelText(s)),
                   ),
-                  // Zähler „Sternchen gefunden“ (9.3): Zahl rechts im Schild,
-                  // erst ab dem ersten Fund; nie die Gesamtzahl.
+                  // Zähler „Mut-Sterne unterwegs“ (9.3, 11.6): Sternchen und
+                  // abgegebene Schäfchen. Zahl rechts im Schild, erst ab dem ersten Fund; nie die Gesamtzahl.
                   if (d.sterne > 0)
                     at(
                       leftW - 24,
@@ -209,7 +209,7 @@ class _HudState extends State<Hud> with SingleTickerProviderStateMixin {
                       12,
                       Semantics(
                         container: true,
-                        label: 'Sternchen gefunden: ${d.sterne}',
+                        label: 'Mut-Sterne unterwegs: ${d.sterne}',
                         child: ExcludeSemantics(
                           child: Padding(
                             padding: EdgeInsets.only(left: 11 * s),

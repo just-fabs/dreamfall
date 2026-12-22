@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:dreamfall/core/abgabe.dart';
 import 'package:dreamfall/core/fog.dart';
 import 'package:dreamfall/core/spur_verlauf.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -15,6 +16,10 @@ enum SchafZustand {
   /// Läuft auf seinen Platz in der Kette.
   reihtSichEin,
   folgt,
+
+  /// Am Tor abgegeben: läuft noch bis zum Absprung mit, dann hüpft es.
+  wirdAbgegeben,
+  imBett,
 }
 
 /// Ein Schäfchen in einem laufenden Level, mit allen Uhren. Die Zeichnung
@@ -80,6 +85,37 @@ class SchafStand {
 
   static const aufrueckenMs = 300.0;
 
+  /// Es zählt für Stern und Karte: am Tor abgegeben oder mit durch die Tür.
+  bool get abgegeben => _abgegeben;
+  bool _abgegeben = false;
+
+  /// Die Abgabe am Tor, zu der es gehört.
+  Abgabe? get abgabe => _abgabe;
+  Abgabe? _abgabe;
+
+  /// Das wievielte Schäfchen dieser Abgabe es ist, ab 1.
+  int _nummer = 0;
+
+  /// Liegeplatz im Bett in der Reihenfolge der Abgabe, 0 liegt vorn.
+  int? get bettPlatz => _bettPlatz;
+  int? _bettPlatz;
+
+  /// Es ist abgesprungen, [ort] bleibt ab da die Absprungstelle.
+  bool get abgesprungen => _abgesprungen;
+  bool _abgesprungen = false;
+
+  /// „Animationen entfernen“: Es liegt ohne Sprung im Bett.
+  bool _ohneSprung = false;
+
+  /// Anteil des Sprungs zum Bett, 0 bis 1.
+  double get sprung {
+    final a = _abgabe;
+    if (a == null) return 0;
+    if (_ohneSprung) return 1;
+    final t = (a.ms - Abgabe.absprungMs(_nummer)) / Abgabe.sprungMs;
+    return t.clamp(0, 1);
+  }
+
   /// Was von [_rest] noch übrig ist, „sanft raus“.
   double get _restJetzt {
     final t = 1 - min(1.0, _rueckMs / aufrueckenMs);
@@ -87,6 +123,12 @@ class SchafStand {
   }
 
   SchafZustand get zustand {
+    if (_abgabe == null) return _imLauf;
+    return sprung < 1 ? SchafZustand.wirdAbgegeben : SchafZustand.imBett;
+  }
+
+  /// Zustand ohne die Abgabe: Er bestimmt den Platz bis zum Absprung.
+  SchafZustand get _imLauf {
     final ms = _wachMs;
     if (ms == null) return SchafZustand.schlaeft;
     if (ms < aufwachenMs) return SchafZustand.wachtAuf;
@@ -157,6 +199,55 @@ class Schafherde {
   late final List<SchafStand> kette = UnmodifiableListView(_kette);
   final List<SchafStand> _kette = [];
 
+  /// Abgegebene Schäfchen, die bis zum Absprung noch mitlaufen.
+  final List<SchafStand> _vorDemSprung = [];
+
+  /// Alle, die der Figur gerade nachlaufen, von vorn nach hinten.
+  List<SchafStand> get laufende => [..._vorDemSprung, ..._kette];
+
+  /// Alle Abgaben am Tor in diesem Durchgang.
+  late final List<Abgabe> abgaben = UnmodifiableListView(_abgaben);
+  final List<Abgabe> _abgaben = [];
+
+  /// Die Schäfchen einer Abgabe in der Reihenfolge der Kette.
+  List<SchafStand> schafeVon(Abgabe a) => [
+    for (final s in staende)
+      if (s._abgabe == a) s,
+  ]..sort((x, y) => x._nummer - y._nummer);
+
+  /// Zahl der abgegebenen Schäfchen, am Tor und an der Tür.
+  int get abgegeben => staende.where((s) => s._abgegeben).length;
+
+  /// In diesem Durchgang ist schon ein Schäfchen aufgewacht.
+  bool get geweckt => staende.any((s) => s._wachMs != null);
+
+  /// Die Figur verlässt das Tor-Feld: Alle Schäfchen der Kette gehen ins
+  /// Bett. `null`, wenn keines folgt.
+  Abgabe? amTorAbgeben({required bool ruhig}) {
+    if (_kette.isEmpty) return null;
+    final a = Abgabe(_kette.length);
+    var platz = staende.where((s) => s._abgabe != null).length;
+    for (final (i, s) in _kette.indexed) {
+      s
+        .._abgegeben = true
+        .._abgabe = a
+        .._nummer = i + 1
+        .._bettPlatz = platz++
+        .._ohneSprung = ruhig;
+    }
+    _vorDemSprung.addAll(_kette);
+    _kette.clear();
+    _abgaben.add(a);
+    return a;
+  }
+
+  /// Die Figur geht durch die Tür, die Kette geht mit.
+  void durchDieTuer() {
+    for (final s in _kette) {
+      s._abgegeben = true;
+    }
+  }
+
   /// Spielzeit in ms für Atmen und Zzz.
   double get schlafMs => _schlafMs;
   double _schlafMs = 0;
@@ -168,9 +259,13 @@ class Schafherde {
   /// wache Schäfchen stehen sofort in der Kette.
   void uhrenWeiter(double ms, {required bool ruhig}) {
     _schlafMs += ms;
-    for (final s in _kette) {
+    for (final s in laufende) {
       s._wachMs = s._wachMs! + ms;
       if (ruhig) _fertig(s);
+    }
+    if (!ruhig) return;
+    for (final s in staende) {
+      if (s._abgabe != null) s._ohneSprung = true;
     }
   }
 
@@ -199,7 +294,7 @@ class Schafherde {
         neu.add(s);
         if (ruhig) _fertig(s);
       }
-      if (s.zustand == SchafZustand.wachtAuf && abstand < s._luecke) {
+      if (s._imLauf == SchafZustand.wachtAuf && abstand < s._luecke) {
         s
           .._luecke = abstand
           .._treffpunkt = verlauf.laenge;
@@ -212,8 +307,12 @@ class Schafherde {
   /// steht das Spiel (Rätsel offen), die Schäfchen stehen mit. [ruhig]:
   /// „Animationen entfernen“.
   void aufstellen(double ms, {required bool warten, required bool ruhig}) {
-    _aufruecken(ms, ruhig: ruhig);
-    for (final s in _kette) {
+    final laenge = verlauf.laenge, schritt = laenge - _laengeVorher;
+    _laengeVorher = laenge;
+    for (final gruppe in [_vorDemSprung, _kette]) {
+      _aufruecken(gruppe, laenge, schritt, ms, ruhig: ruhig);
+    }
+    for (final s in laufende) {
       final alt = s._ort;
       final neu = s._ort = _ortVon(s);
       final laeuft =
@@ -224,18 +323,27 @@ class Schafherde {
       final dx = neu.x - alt.x;
       if (dx.abs() > 1e-9) s._schautLinks = dx < 0;
     }
+    _vorDemSprung.removeWhere((s) {
+      final a = s._abgabe!;
+      if (!s._ohneSprung && a.ms < Abgabe.absprungMs(s._nummer)) return false;
+      return s._abgesprungen = true;
+    });
   }
 
   /// Kommt der Nebel einem Schäfchen nahe, das tiefer steht als die Figur,
   /// rückt es auf der Spur nur so weit auf wie nötig (LA-78). Es zählt die
   /// Kante aus [Fog], an einer Laterne also die Haltelinie, nie der Stau.
-  void _aufruecken(double ms, {required bool ruhig}) {
-    if (_kette.isEmpty) return;
-    final laenge = verlauf.laenge, schritt = laenge - _laengeVorher;
-    _laengeVorher = laenge;
+  void _aufruecken(
+    List<SchafStand> gruppe,
+    double laenge,
+    double schritt,
+    double ms, {
+    required bool ruhig,
+  }) {
+    if (gruppe.isEmpty) return;
     final sicher = min(_fog.edge + nebelFrei, verlauf.hinter(0)!.y);
     var dahinter = double.infinity;
-    for (final s in _kette.reversed) {
+    for (final s in gruppe.reversed) {
       final platz = schafAbstand(s._reihe!);
       final abstand = dahinter = max(
         figurLuecke,
@@ -262,11 +370,9 @@ class Schafherde {
   Point<double> _ortVon(SchafStand s) {
     final platz = Point(s.platz.x.toDouble(), s.platz.y.toDouble());
     final abstand = s._abstand;
-    switch (s.zustand) {
+    switch (s._imLauf) {
       case SchafZustand.schlaeft || SchafZustand.wachtAuf:
         return platz;
-      case SchafZustand.folgt:
-        return verlauf.hinter(abstand) ?? platz;
       case SchafZustand.reihtSichEin:
         // Erst zur Spur, dann auf ihr entlang zum Platz in der Kette. Die
         // Figur läuft dabei weiter, darum zählt der Anteil am ganzen Weg.
@@ -283,6 +389,8 @@ class Schafherde {
         }
         final stelle = s._treffpunkt + (weg - s._luecke) * aufSpur.sign;
         return verlauf.hinter(verlauf.laenge - stelle) ?? platz;
+      default:
+        return verlauf.hinter(abstand) ?? platz;
     }
   }
 }

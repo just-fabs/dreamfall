@@ -102,6 +102,17 @@ class WorldLayout {
     final t = torKachel;
     return t == null ? const [] : [(t.$1, t.$2 - 1), (t.$1, t.$2 + 1)];
   }
+
+  /// Das Bett steht rechts vom Tor, weil links kein Platz ist.
+  bool get bettRechts => torKachel?.$2 == 1;
+
+  /// Obere linke Ecke des Schäfchen-Betts in Welt-Pixeln, `null` ohne Tor. Es
+  /// liegt mittig auf der Wandkachel neben dem Pfosten.
+  Offset? get bettOrt {
+    final t = torKachel;
+    if (t == null) return null;
+    return Offset(tileX(t.$2 + (bettRechts ? 2 : -2)) - 1, tileY(t.$1));
+  }
 }
 
 /// Feste Deko auf dem Boden.

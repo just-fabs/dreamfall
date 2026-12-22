@@ -276,17 +276,17 @@ void main() {
       },
     );
 
-    testWidgets('L2-16: Zähler zeigt nur die Zahl, Semantik „Sternchen gefunden: 1“', (
+    testWidgets('L2-16: Zähler zeigt nur die Zahl, Semantik „Mut-Sterne unterwegs: 1“', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       final game = await _starte(tester);
-      expect(find.bySemanticsLabel(RegExp('Sternchen gefunden')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('unterwegs')), findsNothing);
       _laufeInsSternchen(game);
       for (var i = 0; i < 90; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(find.bySemanticsLabel('Sternchen gefunden: 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mut-Sterne unterwegs: 1'), findsOneWidget);
       expect(find.textContaining('von'), findsNothing);
       handle.dispose();
     });
