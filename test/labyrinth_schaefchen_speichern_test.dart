@@ -97,7 +97,7 @@ void main() {
 
   for (final (tor, tuer) in [(0, 0), (2, 0), (0, 2), (1, 1)]) {
     testWidgets('LA-68: $tor Schäfchen am Tor und $tuer an der Tür stehen im '
-        'Profil', (tester) async {
+        'Profil und auf der Karte', (tester) async {
       final (g, repo) = await starte(tester, mira());
       final s = g.session;
       if (tor > 0) {
@@ -123,6 +123,17 @@ void main() {
         tor + tuer > 0 ? 1 : 0,
       );
       expect(p.mutSterne, 3 + s.sternchenGefunden + tor + tuer);
+
+      // Die Geschafft-Karte zeigt dieselben Schäfchen (11.6).
+      await tester.pump(const Duration(milliseconds: 2600));
+      await frames(tester, 5);
+      await tapKey(tester, 'ende-weiter', nach: 25);
+      expect(find.text('Guten Morgen!'), findsOneWidget);
+      expect(find.text('+${p.mutSterne} Mut-Sterne'), findsOneWidget);
+      expect(
+        find.text('${tor + tuer} Schäfchen im Bett'),
+        tor + tuer > 0 ? findsOneWidget : findsNothing,
+      );
     });
   }
 

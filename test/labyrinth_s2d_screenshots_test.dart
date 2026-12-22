@@ -108,13 +108,13 @@ Future<_Karte> _kartenMass(WidgetTester tester) async {
   final haupt = tester.getRect(find.byKey(const ValueKey('karte-haupt')));
   final zweit = tester.getRect(find.byKey(const ValueKey('karte-zweit')));
   final s = _spiel(tester).pixelScale.value;
-  // Unterkante des Hauptknopfs: y 188 (196 − 8). Bei kleinem Maßstab werden
+  // Unterkante des Hauptknopfs: y 197 (205 − 8). Bei kleinem Maßstab werden
   // die Knöpfe höher (48 dp, 8.4), dann rückt nur ihre Oberkante nach oben.
-  final oben = haupt.bottom - 188 * s;
+  final oben = haupt.bottom - 197 * s;
   expect(
     zweit.bottom,
-    closeTo(oben + 158 * s, 1.5),
-    reason: 'Zweitknopf endet bei y 158',
+    closeTo(oben + 167 * s, 1.5),
+    reason: 'Zweitknopf endet bei y 167',
   );
   return _Karte(zweit.center.dx - 70 * s, oben, s);
 }
@@ -177,7 +177,7 @@ void main() {
     final img = await _bild(tester, key);
     final dpr = tester.view.devicePixelRatio;
 
-    // Karte 140 × 196.
+    // Karte 140 × 205.
     final zweit = tester.getRect(find.byKey(const ValueKey('karte-zweit')));
     expect(zweit.width / k.s, closeTo(112, 0.5));
 
@@ -189,10 +189,10 @@ void main() {
     expect(summe.$2, lessThanOrEqualTo(106 + 0.5));
     expect(fund.$1, greaterThanOrEqualTo(106 - 0.5));
     expect(fund.$2, lessThanOrEqualTo(115 + 0.5));
-    expect(hilfe.$1, greaterThanOrEqualTo(115 - 0.5));
+    expect(hilfe.$1, greaterThanOrEqualTo(124 - 0.5));
     expect(
       hilfe.$2,
-      lessThanOrEqualTo(138 - 0.5),
+      lessThanOrEqualTo(147 - 0.5),
       reason: 'vor dem Zweitknopf',
     );
     // Sternzeile (y 84 … 93) liegt über der Summe.
@@ -234,7 +234,7 @@ void main() {
         k.links * dpr,
         k.oben * dpr,
         140 * k.s * dpr,
-        196 * k.s * dpr,
+        205 * k.s * dpr,
       ),
     );
   });
@@ -252,7 +252,7 @@ void main() {
     expect(summe.$1, greaterThanOrEqualTo(97 - 0.5));
     expect(summe.$2, lessThanOrEqualTo(106 + 0.5));
     // Knöpfe an denselben Plätzen wie bei r = 4, f = 2 (Prüfung in
-    // _kartenMass: Hauptknopf y 162, Zweitknopf y 138).
+    // _kartenMass: Hauptknopf y 171, Zweitknopf y 147).
 
     Future<Color> pix(int x, int y) => _farbe(
       tester,
@@ -284,7 +284,7 @@ void main() {
         k.links * dpr,
         k.oben * dpr,
         140 * k.s * dpr,
-        196 * k.s * dpr,
+        205 * k.s * dpr,
       ),
     );
   });
@@ -306,7 +306,7 @@ void main() {
         k.links * dpr,
         k.oben * dpr,
         140 * k.s * dpr,
-        196 * k.s * dpr,
+        205 * k.s * dpr,
       ),
     );
   });
@@ -349,18 +349,19 @@ void main() {
     );
     const gold = Color(0xffffd25e);
     final n = level == 3 ? 6 : 3;
-    // Block (14 × 9) bei (7, 8): Stern i hat sein Pixel (1, 1) bei
-    // (7 + 5 · (i % 3) + 1, 8 + 5 · (i ~/ 3) + 1).
-    for (var i = 0; i < 6; i++) {
-      final x = 7 + 5 * (i % 3), y = 8 + 5 * (i ~/ 3);
+    // Block (19 × 9) bei (3, 8): Stern i hat sein Pixel (1, 1) bei
+    // (3 + 5 · (i % 4) + 1, 8 + 5 · (i ~/ 4) + 1).
+    for (var i = 0; i < 8; i++) {
+      final x = 3 + 5 * (i % 4), y = 8 + 5 * (i ~/ 4);
       final da = await pix(x + 1, y + 1);
       if (i < n) {
         expect(da, gold, reason: 'Stern $i da');
         // 4 × 4: Ecke leer, Rand des Sterns gold.
         expect(await pix(x, y), isNot(gold));
         expect(await pix(x + 3, y + 1), gold);
-        // 1 px Abstand zum nächsten Stern (Spalte hinter dem Stern).
-        expect(await pix(x + 4, y + 1), isNot(gold));
+        // 1 px Abstand zum nächsten Stern (Spalte hinter dem Stern). Nach dem
+        // vierten kommt gleich der goldene Rahmen.
+        if (i % 4 < 3) expect(await pix(x + 4, y + 1), isNot(gold));
       } else {
         expect(da, isNot(gold), reason: 'Stern $i leer');
       }

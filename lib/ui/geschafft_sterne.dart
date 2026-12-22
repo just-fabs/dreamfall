@@ -1,4 +1,4 @@
-// Sternzeile der Geschafft-Karte (UX-Spec 4.3) und Sterne im Mut-Buch-
+// Sternzeile der Geschafft-Karte (UX-Spec 4.3, 11.6) und Sterne im Mut-Buch-
 // Plättchen (3.9). Nur Zeichnung und Zeiten; die Zahlen kommen vom Spiel.
 
 import 'dart:math';
@@ -14,7 +14,8 @@ class SternPlatz {
   final int x;
   final int y;
 
-  /// Gefundener Stern (mit Funkel-Kreuz) statt Rätsel-Stern.
+  /// Gefundener Stern (mit Funkel-Kreuz). Rätsel- und Schäfchen-Sterne sind
+  /// derselbe Stern ohne Zusatz.
   final bool gefunden;
 
   @override
@@ -29,7 +30,7 @@ class SternPlatz {
 
   @override
   String toString() =>
-      'SternPlatz($x, $y, ${gefunden ? 'gefunden' : 'Rätsel'})';
+      'SternPlatz($x, $y, ${gefunden ? 'gefunden' : 'ohne Kreuz'})';
 }
 
 /// Maße der Sternzeile (Spec 4.3).
@@ -54,39 +55,49 @@ int sternAuftrittDauerMs(int anzahl) =>
 /// Zeitpunkt, an dem Stern [i] (0-basiert, von links) erscheint.
 int sternErscheintMs(int i) => sternStartMs + sternTaktMs * i;
 
-/// Breite der Zeile (ohne Funkel-Kreuz).
-int sternZeileBreite(int r, int f) {
-  int gruppe(int n) => n == 0 ? 0 : n * sternGroesse + (n - 1) * sternAbstand;
-  return gruppe(r) + (r > 0 && f > 0 ? sternLuecke : 0) + gruppe(f);
+/// Breite der Zeile (ohne Funkel-Kreuz), höchstens 94 px bei 4 + 2 + 2. Eine
+/// leere Gruppe entfällt samt Lücke.
+int sternZeileBreite(int r, int f, {int s = 0}) {
+  var breite = 0;
+  for (final n in [r, f, s]) {
+    if (n == 0) continue;
+    if (breite > 0) breite += sternLuecke;
+    breite += n * sternGroesse + (n - 1) * sternAbstand;
+  }
+  return breite;
 }
 
-/// Plätze aller Sterne: [r] Rätsel-Sterne, nach 6 px Lücke [f] gefundene;
-/// die Zeile steht mittig auf einer Karte der Breite [kartenBreite].
+/// Plätze aller Sterne: [r] Rätsel-Sterne, [f] gefundene und [s] Schäfchen-
+/// Sterne, dazwischen je 6 px Lücke; die Zeile steht mittig auf einer Karte
+/// der Breite [kartenBreite].
 /// Feste Reihenfolge von links nach rechts (die Plätze der Texte darunter
 /// hängen nicht davon ab, ob etwas gefunden wurde).
-List<SternPlatz> sternZeile(int r, int f, double kartenBreite) {
-  final breite = sternZeileBreite(r, f);
-  var x = ((kartenBreite - breite) / 2).floor();
+List<SternPlatz> sternZeile(int r, int f, double kartenBreite, {int s = 0}) {
+  var x = ((kartenBreite - sternZeileBreite(r, f, s: s)) / 2).floor();
   final out = <SternPlatz>[];
-  for (var i = 0; i < r; i++) {
-    out.add(SternPlatz(x, sternZeileY, gefunden: false));
-    x += sternGroesse + sternAbstand;
-  }
-  if (r > 0 && f > 0) x += sternLuecke - sternAbstand;
-  for (var i = 0; i < f; i++) {
-    out.add(SternPlatz(x, sternZeileY, gefunden: true));
-    x += sternGroesse + sternAbstand;
+  for (final (n, gefunden) in [(r, false), (f, true), (s, false)]) {
+    if (n == 0) continue;
+    if (out.isNotEmpty) x += sternLuecke - sternAbstand;
+    for (var i = 0; i < n; i++) {
+      out.add(SternPlatz(x, sternZeileY, gefunden: gefunden));
+      x += sternGroesse + sternAbstand;
+    }
   }
   return out;
 }
 
-/// Semantik der Sternzeile: „Mut-Sterne: 5, davon 2 gefunden“.
-String sternSemantik(int r, int f) =>
-    f >= 1 ? 'Mut-Sterne: ${r + f}, davon $f gefunden' : 'Mut-Sterne: $r';
+/// Semantik der Sternzeile: „Mut-Sterne: 8, davon 2 gefunden, 2 Schäfchen im
+/// Bett“. Was es nicht gab, fehlt.
+String sternSemantik(int r, int f, {int s = 0}) => [
+  'Mut-Sterne: ${r + f + s}',
+  if (f >= 1) 'davon $f gefunden',
+  if (s >= 1) sternSchaefchenText(s),
+].join(', ');
 
-/// Text unter der Sternzeile.
-String sternSumme(int r, int f) => '+${r + f} Mut-Sterne';
+/// Texte unter der Sternzeile.
+String sternSumme(int r, int f, {int s = 0}) => '+${r + f + s} Mut-Sterne';
 String sternGefundenText(int f) => '$f davon gefunden';
+String sternSchaefchenText(int s) => '$s Schäfchen im Bett';
 
 /// Wie hoch Stern [i] zur Zeit [ms] über seinem Platz hüpft (0, 1 oder 2 px);
 /// `null` heißt: noch nicht da.
@@ -119,21 +130,21 @@ void zeichneSternzeile(
 
 const _stern4 = ['.##.', '####', '####', '.##.'];
 
-/// Block der Mut-Buch-Sterne: 3 × 2 Sterne zu 4 × 4 px, 1 px Abstand,
-/// zusammen 14 × 9.
-const mutBuchBlockB = 14;
+/// Block der Mut-Buch-Sterne: 4 × 2 Sterne zu 4 × 4 px, 1 px Abstand,
+/// zusammen 19 × 9.
+const mutBuchBlockB = 19;
 const mutBuchBlockH = 9;
 
-/// Plätze (x, y) der Sterne 0 … 5 im Block, Reihe für Reihe.
+/// Plätze (x, y) der Sterne 0 … 7 im Block, Reihe für Reihe.
 List<(int, int)> mutBuchSternPlaetze() => [
-  for (var i = 0; i < 6; i++) ((i % 3) * 5, (i ~/ 3) * 5),
+  for (var i = 0; i < 8; i++) ((i % 4) * 5, (i ~/ 4) * 5),
 ];
 
-/// Zeichnet [n] (0–6) Sterne; [x], [y] ist die linke obere Ecke des Blocks.
-/// Leere Plätze bleiben leer. Gefundene und Rätsel-Sterne sehen gleich aus.
+/// Zeichnet [n] (0–8) Sterne; [x], [y] ist die linke obere Ecke des Blocks.
+/// Leere Plätze bleiben leer. Alle Sterne sehen gleich aus.
 void zeichneMutBuchSterne(Px g, double x, double y, int n) {
   final plaetze = mutBuchSternPlaetze();
-  for (var i = 0; i < min(6, n); i++) {
+  for (var i = 0; i < min(8, n); i++) {
     final (dx, dy) = plaetze[i];
     glyph(g, _stern4, x + dx, y + dy, '#ffd25e');
   }

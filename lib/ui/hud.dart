@@ -488,11 +488,12 @@ class MessageCard extends StatefulWidget {
   final String? zweiterKnopf;
   final VoidCallback? onZweit;
 
-  /// Geschafft-Karte (4.3): Sternzeile mit Rätsel-Sternen (`raetsel`) und
-  /// gefundenen Sternen (`gefunden`). Dann steht [text] nur für die
-  /// Zeilen unter dem Banner („Du hast es geschafft!“); Summe, „davon
-  /// gefunden“ und [zusatzzeile] haben feste Plätze.
-  final ({int raetsel, int gefunden})? sterne;
+  /// Geschafft-Karte (4.3, 11.6): Sternzeile mit Rätsel-Sternen (`raetsel`),
+  /// gefundenen Sternen (`gefunden`) und Schäfchen-Sternen (`schaefchen`).
+  /// Dann steht [text] nur für die Zeilen unter dem Banner („Du hast es
+  /// geschafft!“); Summe, „davon gefunden“, „Schäfchen im Bett“ und
+  /// [zusatzzeile] haben feste Plätze.
+  final ({int raetsel, int gefunden, int schaefchen})? sterne;
 
   /// Letzte feste Zeile der Geschafft-Karte, z. B. „+1 Hilfe zurück!“
   /// (`null` = Platz bleibt leer, nichts rückt nach).
@@ -516,7 +517,7 @@ class _MessageCardState extends State<MessageCard>
     if (!animationenAus) _ticker.repeat();
     final st = widget.sterne;
     if (st != null) {
-      final n = st.raetsel + st.gefunden;
+      final n = st.raetsel + st.gefunden + st.schaefchen;
       _auftritt = AnimationController(
         vsync: this,
         duration: Duration(milliseconds: sternAuftrittDauerMs(n)),
@@ -524,7 +525,7 @@ class _MessageCardState extends State<MessageCard>
       if (animationenAus) {
         // Alles sofort da, ohne Ton.
         _auftritt!.value = 1;
-        _plingGespielt = st.gefunden;
+        _plingGespielt = st.gefunden + st.schaefchen;
       } else {
         _auftritt!.addListener(_plinge);
         _auftritt!.forward();
@@ -542,12 +543,12 @@ class _MessageCardState extends State<MessageCard>
       ? 0
       : (_auftritt!.value * _auftritt!.duration!.inMilliseconds).round();
 
-  /// Zu jedem gefundenen Stern spielt `pling` mit 60 % Lautstärke, wenn er
-  /// erscheint.
+  /// Zu jedem gefundenen und jedem Schäfchen-Stern spielt `pling` mit 60 %
+  /// Lautstärke, wenn er erscheint. Sie stehen rechts der Rätsel-Sterne.
   void _plinge() {
     final st = widget.sterne;
     if (st == null) return;
-    while (_plingGespielt < st.gefunden &&
+    while (_plingGespielt < st.gefunden + st.schaefchen &&
         _auftrittMs >= sternErscheintMs(st.raetsel + _plingGespielt)) {
       _plingGespielt++;
       Sfx.play(Sound.pling, volume: 0.6);
@@ -561,9 +562,10 @@ class _MessageCardState extends State<MessageCard>
     super.dispose();
   }
 
-  /// Feste Textplätze der Geschafft-Karte (4.3), y in Karten-Pixeln:
+  /// Feste Textplätze der Geschafft-Karte (4.3, 11.6), y in Karten-Pixeln:
   /// 65/74 „Du hast es geschafft!“, 97 Summe, 106 „davon gefunden“ (nur bei
-  /// Fund), 115 Zusatzzeile. Der Platz bleibt auch leer; nichts rückt nach.
+  /// Fund), 115 „Schäfchen im Bett“ (nur mit Schäfchen), 124 Zusatzzeile. Der
+  /// Platz bleibt auch leer; nichts rückt nach.
   List<Widget> _geschafftTexte(
     double s,
     double w,
@@ -587,15 +589,21 @@ class _MessageCardState extends State<MessageCard>
         sternGroesse + 2.0,
         Semantics(
           container: true,
-          label: sternSemantik(st.raetsel, st.gefunden),
+          label: sternSemantik(st.raetsel, st.gefunden, s: st.schaefchen),
           excludeSemantics: true,
           child: const SizedBox.expand(),
         ),
       ),
-      zeile(97, sternSumme(st.raetsel, st.gefunden), semantik: false),
+      zeile(
+        97,
+        sternSumme(st.raetsel, st.gefunden, s: st.schaefchen),
+        semantik: false,
+      ),
       if (st.gefunden >= 1)
         zeile(106, sternGefundenText(st.gefunden), semantik: false),
-      if (widget.zusatzzeile != null) zeile(115, widget.zusatzzeile!),
+      if (st.schaefchen >= 1)
+        zeile(115, sternSchaefchenText(st.schaefchen), semantik: false),
+      if (widget.zusatzzeile != null) zeile(124, widget.zusatzzeile!),
     ];
   }
 
@@ -605,9 +613,9 @@ class _MessageCardState extends State<MessageCard>
     return LayoutBuilder(
       builder: (context, box) {
         final w = min(box.maxWidth / s - 12, 140.0).floorToDouble();
-        // Zwei Knöpfe brauchen eine Zeile mehr (4.3).
-        // Zwei Knöpfe brauchen eine Zeile mehr (4.3); 8.4: H 26 hoch, Z ≥ 20.
-        final h = widget.zweiterKnopf == null ? 150.0 : 196.0;
+        // Zwei Knöpfe brauchen eine Zeile mehr (4.3), die Schäfchen noch eine
+        // (11.6); 8.4: H 26 hoch, Z ≥ 20.
+        final h = widget.zweiterKnopf == null ? 150.0 : 205.0;
         final zh = zweitHoehe(s);
         final hh = knopfKante(26, s);
         final vk = vorleseKnopfGroesse(s);
@@ -765,7 +773,7 @@ class _CardPainter extends CustomPainter {
     this.begleiter = Begleiter.schnuffi,
   });
 
-  final ({int raetsel, int gefunden})? sterne;
+  final ({int raetsel, int gefunden, int schaefchen})? sterne;
   final int sterneMs;
   final bool sterneSofort;
 
@@ -830,7 +838,7 @@ class _CardPainter extends CustomPainter {
     if (st != null) {
       zeichneSternzeile(
         g,
-        sternZeile(st.raetsel, st.gefunden, w),
+        sternZeile(st.raetsel, st.gefunden, w, s: st.schaefchen),
         sterneMs,
         sofort: sterneSofort,
       );

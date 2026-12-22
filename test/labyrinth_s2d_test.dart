@@ -358,16 +358,18 @@ void main() {
       semantik.dispose();
     });
 
-    test('Raster 3 × 2, Block 14 × 9, Sterne 4 × 4 mit 1 px Abstand', () {
-      expect(mutBuchBlockB, 14);
+    test('Raster 4 × 2, Block 19 × 9, Sterne 4 × 4 mit 1 px Abstand', () {
+      expect(mutBuchBlockB, 19);
       expect(mutBuchBlockH, 9);
       expect(mutBuchSternPlaetze(), [
         (0, 0),
         (5, 0),
         (10, 0),
+        (15, 0),
         (0, 5),
         (5, 5),
         (10, 5),
+        (15, 5),
       ]);
     });
   });
