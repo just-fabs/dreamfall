@@ -64,6 +64,28 @@ class SchafStand {
   double _luecke = double.infinity;
   double _treffpunkt = 0;
 
+  /// Abstand zur Figurmitte entlang der Spur, den es gerade hält.
+  double _abstand = 0;
+
+  /// Der Nebel ist nahe, es steht dichter an der Figur als sein Platz in der
+  /// Kette (LA-78).
+  bool get aufgerueckt => _aufgerueckt;
+  bool _aufgerueckt = false;
+
+  // Aufrücken: Zielstelle auf der Spur, wie weit es beim letzten Sprung des
+  // Ziels davon weg war und wie lange das her ist.
+  double? _ziel;
+  double _rest = 0;
+  double _rueckMs = 0;
+
+  static const aufrueckenMs = 300.0;
+
+  /// Was von [_rest] noch übrig ist, „sanft raus“.
+  double get _restJetzt {
+    final t = 1 - min(1.0, _rueckMs / aufrueckenMs);
+    return _rest * t * t;
+  }
+
   SchafZustand get zustand {
     final ms = _wachMs;
     if (ms == null) return SchafZustand.schlaeft;
@@ -112,8 +134,21 @@ class Schafherde {
   static const begleiterAbstand = 15 * _px;
   static double schafAbstand(int reihe) => (31 + 16 * reihe) * _px;
 
+  /// So viel Platz bleibt zwischen Nebelkante und Unterkante. Die Unterkante
+  /// liegt so weit unter der Mitte wie die Nebelkante unter `Fog.edge`.
+  static const nebelFrei = 4 * _px;
+
+  /// Aufgerückt: Abstand zwischen zwei Schäfchen und kleinster zur Figurmitte.
+  static const schafLuecke = 8 * _px;
+  static const figurLuecke = 4 * _px;
+
+  /// Ab diesem Tempo (Felder je ms, 10 px/s) bewegt es die Beine. Der Nebel
+  /// schiebt es langsamer vor sich her.
+  static const _laufTempo = 10 * _px / 1000;
+
   final List<SchafStand> staende;
   final Fog _fog;
+  double _laengeVorher = 0;
 
   /// Weg der Figur in Feldern, mit allen Zellmitten und Wendepunkten.
   final SpurVerlauf verlauf = SpurVerlauf(behalten: 8);
@@ -174,12 +209,15 @@ class Schafherde {
   }
 
   /// Stellt die Kette nach einem Schritt von [ms] auf. [warten]: Ab jetzt
-  /// steht das Spiel (Rätsel offen), die Schäfchen stehen mit.
-  void aufstellen(double ms, {required bool warten}) {
+  /// steht das Spiel (Rätsel offen), die Schäfchen stehen mit. [ruhig]:
+  /// „Animationen entfernen“.
+  void aufstellen(double ms, {required bool warten, required bool ruhig}) {
+    _aufruecken(ms, ruhig: ruhig);
     for (final s in _kette) {
       final alt = s._ort;
       final neu = s._ort = _ortVon(s);
-      final laeuft = !warten && neu.distanceTo(alt) > 1e-9;
+      final laeuft =
+          !warten && neu.distanceTo(alt) > max(1e-9, _laufTempo * ms);
       s
         .._gangMs = laeuft == s._laeuft ? s._gangMs + ms : 0
         .._laeuft = laeuft;
@@ -188,9 +226,42 @@ class Schafherde {
     }
   }
 
+  /// Kommt der Nebel einem Schäfchen nahe, das tiefer steht als die Figur,
+  /// rückt es auf der Spur nur so weit auf wie nötig (LA-78). Es zählt die
+  /// Kante aus [Fog], an einer Laterne also die Haltelinie, nie der Stau.
+  void _aufruecken(double ms, {required bool ruhig}) {
+    if (_kette.isEmpty) return;
+    final laenge = verlauf.laenge, schritt = laenge - _laengeVorher;
+    _laengeVorher = laenge;
+    final sicher = min(_fog.edge + nebelFrei, verlauf.hinter(0)!.y);
+    var dahinter = double.infinity;
+    for (final s in _kette.reversed) {
+      final platz = schafAbstand(s._reihe!);
+      final abstand = dahinter = max(
+        figurLuecke,
+        verlauf.abstandAbHoehe(min(platz, dahinter - schafLuecke), sicher),
+      );
+      final ziel = laenge - abstand, alt = s._ziel;
+      // Mit der Figur und dem Nebel wandert das Ziel stetig. Springt es,
+      // läuft das Schäfchen von dort los, wo es gerade ist.
+      if (alt != null && (ziel - alt).abs() > schritt + _px) {
+        s
+          .._rest = alt + s._restJetzt - ziel
+          .._rueckMs = 0;
+      }
+      s
+        .._ziel = ziel
+        .._rueckMs += ms;
+      if (ruhig) s._rest = 0;
+      s
+        .._abstand = laenge - ziel - s._restJetzt
+        .._aufgerueckt = s._abstand < platz - 1e-6;
+    }
+  }
+
   Point<double> _ortVon(SchafStand s) {
     final platz = Point(s.platz.x.toDouble(), s.platz.y.toDouble());
-    final abstand = schafAbstand(s._reihe!);
+    final abstand = s._abstand;
     switch (s.zustand) {
       case SchafZustand.schlaeft || SchafZustand.wachtAuf:
         return platz;

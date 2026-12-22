@@ -50,4 +50,23 @@ class SpurVerlauf {
     }
     return null;
   }
+
+  /// Der größte Abstand bis [hoechstens], bei dem die Spur mindestens auf der
+  /// Höhe [y] liegt, 0, wenn es keinen gibt.
+  double abstandAbHoehe(double hoechstens, double y) {
+    var best = 0.0, bis = 0.0;
+    for (var i = _punkte.length - 1; i > 0 && bis < hoechstens; i--) {
+      final von = _punkte[i].$1, strecke = von - _punkte[i - 1].$1;
+      final laenge = strecke.magnitude;
+      final stueck = min(laenge, hoechstens - bis);
+      final ende = von.y - strecke.y * stueck / laenge;
+      if (ende >= y - 1e-9) {
+        best = bis + stueck;
+      } else if (von.y >= y) {
+        best = bis + laenge * (von.y - y) / strecke.y;
+      }
+      bis += laenge;
+    }
+    return best;
+  }
 }

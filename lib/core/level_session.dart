@@ -347,7 +347,8 @@ class LevelSession {
   void update(double dt) {
     if (status != LevelStatus.playing || paused) return;
 
-    if (activePuzzle == null) {
+    final imRaetsel = activePuzzle != null;
+    if (!imRaetsel) {
       _laternen.uhrenWeiter(dt * 1000);
       herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
       final t = _torMs;
@@ -389,7 +390,6 @@ class LevelSession {
       }
       _laternenAnzuenden(mover.x, mover.y);
       _schaefchenWecken(mover.x, mover.y);
-      herde.aufstellen(dt * 1000, warten: activePuzzle != null);
       _betritt();
       if (_vorDemTor) {
         _stehMs += dt * 1000;
@@ -406,6 +406,12 @@ class LevelSession {
     if (!started) return;
     fog.update(dt);
     _spurVerwehen();
+    // Im Rätsel stehen ihre Uhren, vor dem Nebel weichen sie trotzdem.
+    herde.aufstellen(
+      imRaetsel ? 0 : dt * 1000,
+      warten: activePuzzle != null,
+      ruhig: animationenAus,
+    );
     if (fog.covers(mover.y)) status = LevelStatus.caught;
   }
 

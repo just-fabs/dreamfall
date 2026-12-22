@@ -85,6 +85,45 @@ void weckeAlle(LevelSession s, {double dt = 0.016}) {
   }
 }
 
+/// Unterstes Feld eines geraden, senkrechten Gangs über drei Felder, ohne
+/// Kristall und unter dem Tor, `null`, wenn es keinen gibt. [anLaterne]: Das
+/// oberste Feld ist die Kreuzung einer Laterne, sonst kann auf dieser Höhe
+/// keine den Nebel halten.
+Cell? senkrechterGang(LevelPlan p, {bool anLaterne = false}) {
+  final m = p.maze;
+  final kreuzungen = [for (final l in p.laternen) l.kreuzung];
+  for (var y = 1; y + 2 <= (m.torReihe ?? m.height) - 1; y++) {
+    if (!anLaterne && kreuzungen.any((k) => k.y >= y && k.y <= y + 2)) continue;
+    for (var x = 0; x < m.width; x++) {
+      final gang = [for (var i = 0; i < 3; i++) Cell(x, y + i)];
+      if (m.isOpen(gang[0], Direction.up) &&
+          m.isOpen(gang[1], Direction.up) &&
+          !gang.any(p.crystals.contains) &&
+          (!anLaterne || kreuzungen.contains(gang.last))) {
+        return gang.first;
+      }
+    }
+  }
+  return null;
+}
+
+/// Weckt alle Schäfchen und stellt die Figur [hoch] Felder über [unten], die
+/// Kette hängt senkrecht unter ihr.
+void haengeSenkrecht(LevelSession s, Cell unten, {int hoch = 2}) {
+  // Genau 1 px je Bild, damit die Figur nirgends über eine Mitte hinausläuft.
+  const dt = 1 / 128;
+  weckeAlle(s, dt: dt);
+  laufeZu(s, unten, dt: dt);
+  final oben = Cell(unten.x, unten.y + hoch);
+  laufeZu(s, oben, dt: dt);
+  s.mover
+    ..cell = oben
+    ..moving = null
+    ..queued = null
+    ..progress = 0;
+  bild(s, 0.016);
+}
+
 /// Eigene Rechnung für den Weg der Figur: Punkte je Bild, dazu die Ecke, wenn
 /// sie zwischen zwei Bildern abgebogen ist.
 class WegMesser {

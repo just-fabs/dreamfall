@@ -91,7 +91,8 @@ Offset schafOrt(WorldLayout layout, SchafStand s) =>
     layout.cellCenter(s.ort.x, s.ort.y);
 
 /// Zeichnet die Schäfchen und den Begleiter, alle hinter der Figur: schlafende
-/// Schäfchen, dann die Kette von hinten nach vorn, der Begleiter zuletzt.
+/// Schäfchen, dann die Kette von hinten nach vorn und der Begleiter. Am Nebel
+/// aufgerückte Schäfchen liegen vor ihm (LA-78).
 class KetteComponent extends Component {
   KetteComponent(
     this.session,
@@ -143,9 +144,12 @@ class KetteComponent extends Component {
       }
     }
     for (final s in herde.kette.reversed) {
-      _zeichneSchaf(g, s);
+      if (!s.aufgerueckt) _zeichneSchaf(g, s);
     }
     _zeichneBegleiter(g);
+    for (final s in herde.kette.reversed) {
+      if (s.aufgerueckt) _zeichneSchaf(g, s);
+    }
     g.flush();
   }
 
