@@ -1028,13 +1028,16 @@ class FogComponent extends Component {
   /// Hand, Daneben oder nur das Kopf-Symbol.
   final Map<ItemSlot, String> items;
 
-  /// Zeit für Wellen und Grummel (läuft immer).
+  /// Zeit für Wirbel und Grummel (läuft immer).
   double t = 0;
 
   /// Zeit für Farbzyklus und Funkeln: steht bei „Animationen entfernen“
   /// (8.3.1), alles andere läuft weiter.
   double zyklusT = 0;
   double? _grummelX;
+
+  /// Zeit für die Wellen der Kante. Steht, solange eine Laterne den Nebel hält.
+  double _wellenT = 0;
 
   double _faktor = 1;
   double _von = 1;
@@ -1064,6 +1067,7 @@ class FogComponent extends Component {
   @override
   void update(double dt) {
     t += dt;
+    if (session.fog.halt == null) _wellenT += dt;
     if (!animationenAus) zyklusT += dt;
     final m = session.mover;
     final px = layout.cellCenter(m.x, m.y).dx;
@@ -1183,8 +1187,10 @@ class FogComponent extends Component {
     final tops = <int, int>{};
     for (var x = x0; x <= x1; x++) {
       // Wolkenkante: Summe zweier Sinus, ± 5 px, nichts Spitzes (F24).
-      final wave = (sin((x + t * 7) / 9) * 3.5 + sin((x - t * 4) / 5) * 1.5)
-          .round();
+      final wave =
+          (sin((x + _wellenT * 7) / 9) * 3.5 +
+                  sin((x - _wellenT * 4) / 5) * 1.5)
+              .round();
       final top = top0.round() + wave;
       tops[x] = top;
       final hoehe = yEnd - (top + 2);

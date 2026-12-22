@@ -315,6 +315,13 @@ def effects():
                          env_shape=lambda x: (1 - x) ** 1.5)
     fx['chime'] = mix(musicbox('C6', 0.9, 0.4),
                       at(0.12, musicbox('G6', 0.8, 0.35)))
+    # Laterne anzünden (ux-spec 11.3): weiches „Fwupp“, dann ein Glöckchen.
+    fx['laterne'] = mix(
+        noise(0.16, 0.34, 0.06, 0.3, attack=0.03, release=0.08,
+              env_shape=lambda x: math.sin(math.pi * x)),
+        tone(hz('C4'), 0.13, 'sine', 0.32, glide_to=hz('G4'), attack=0.02,
+             release=0.07),
+        at(0.08, box(hz('E6'), 0.21, 0.22, tau=0.07, release=0.08)))
     return fx
 
 

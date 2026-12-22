@@ -1,8 +1,10 @@
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:dreamfall/core/aufgaben_plaetze.dart';
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/fog.dart';
+import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/player_mover.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -278,6 +280,22 @@ class LevelSession {
     return true;
   }
 
+  // ----------------------------------------------------- Laternen (11.3)
+
+  late final LaternenWache _laternen = LaternenWache(plan.laternen, fog);
+
+  /// Die Laternen dieses Durchgangs, von unten nach oben.
+  List<LaternenStand> get laternen => _laternen.staende;
+
+  /// Eine Laterne wurde angezündet (für Ton und Sprache).
+  void Function(Laterne laterne)? onLaterneAngezuendet;
+
+  void _laternenAnzuenden(double x, double y) {
+    for (final s in _laternen.anzuenden(x, y)) {
+      onLaterneAngezuendet?.call(s.laterne);
+    }
+  }
+
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
     if (d == 1) {
@@ -287,6 +305,8 @@ class LevelSession {
     }
     _letzteZelle = c;
     sammleSternchen(c);
+    // Auch wenn ein großer Schritt über die Kreuzung hinausführt.
+    _laternenAnzuenden(c.x.toDouble(), c.y.toDouble());
   }
 
   /// Die Strecke, auf der die Figur gerade läuft, in [spur] aufnehmen und
@@ -312,6 +332,7 @@ class LevelSession {
     if (status != LevelStatus.playing || paused) return;
 
     if (activePuzzle == null) {
+      _laternen.uhrenWeiter(dt * 1000);
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -349,6 +370,7 @@ class LevelSession {
           break;
         }
       }
+      _laternenAnzuenden(mover.x, mover.y);
       _betritt();
       if (_vorDemTor) {
         _stehMs += dt * 1000;

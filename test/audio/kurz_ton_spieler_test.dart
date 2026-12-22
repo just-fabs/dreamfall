@@ -192,10 +192,10 @@ void main() {
   });
 
   test(
-    'R6-01: Obergrenze 66 = 6 × 3 + 10 × 2 + 28 × 1, jeder Ton hat Spieler',
+    'R6-01: Obergrenze 67 = 6 × 3 + 10 × 2 + 29 × 1, jeder Ton hat Spieler',
     () {
       expect(KurzTonSpieler.alleToene, Sound.values);
-      expect(KurzTonSpieler.maxSpieler, 66);
+      expect(KurzTonSpieler.maxSpieler, 67);
       expect(
         [for (final s in Sound.values) KurzTonSpieler.spielerFuer(s)]
             .where((n) => n == 3)
@@ -204,7 +204,7 @@ void main() {
       );
       expect(
         Sound.values.where((s) => KurzTonSpieler.spielerFuer(s) == 1).length,
-        28,
+        29,
       );
       expect(
         Sound.values.every((s) => KurzTonSpieler.spielerFuer(s) >= 1),
