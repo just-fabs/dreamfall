@@ -250,22 +250,27 @@ class _HudState extends State<Hud> with SingleTickerProviderStateMixin {
                         child: const SizedBox.expand(),
                       ),
                     ),
-                  // Laternen (11.3): nur die Ansage, wie beim Tor.
-                  for (final (i, l) in d.laternen.indexed)
-                    if (l != null)
-                      at(
-                        key: ValueKey('semantik-laterne-$i'),
-                        l.ort.dx - rand.left / s,
-                        l.ort.dy - rand.top / s,
-                        8,
-                        14,
-                        Semantics(
-                          container: true,
-                          liveRegion: l.ansagen,
-                          label: l.text,
-                          child: const SizedBox.expand(),
+                  // Laternen und Schäfchen (11.2, 11.3): nur die Ansage, wie
+                  // beim Tor.
+                  for (final (art, liste, b, h) in [
+                    ('laterne', d.laternen, 8.0, 14.0),
+                    ('schaefchen', d.schaefchen, 16.0, 10.0),
+                  ])
+                    for (final (i, l) in liste.indexed)
+                      if (l != null)
+                        at(
+                          key: ValueKey('semantik-$art-$i'),
+                          l.ort.dx - rand.left / s,
+                          l.ort.dy - rand.top / s,
+                          b,
+                          h,
+                          Semantics(
+                            container: true,
+                            liveRegion: l.ansagen,
+                            label: l.text,
+                            child: const SizedBox.expand(),
+                          ),
                         ),
-                      ),
                   at(
                     rightX + 13,
                     7,

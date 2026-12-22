@@ -24,3 +24,6 @@ Keine Samples.
 
 `laterne.wav` (Laterne anzünden): `tool/make_sounds.py`, aus Rauschen, Sinus und
 Spieluhr-Ton.
+
+`maeh.wav` (Schäfchen wacht auf): `tool/make_sounds.py`, aus einem gefilterten
+Pulston.

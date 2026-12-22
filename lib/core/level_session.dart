@@ -7,6 +7,7 @@ import 'package:dreamfall/core/fog.dart';
 import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/player_mover.dart';
+import 'package:dreamfall/core/schaefchen_stand.dart';
 import 'package:dreamfall/maze/maze.dart';
 
 enum LevelStatus { playing, won, caught }
@@ -296,6 +297,20 @@ class LevelSession {
     }
   }
 
+  // ---------------------------------------------------- Schäfchen (11.2)
+
+  /// Die Schäfchen dieses Durchgangs und die Kette hinter der Figur.
+  late final Schafherde herde = Schafherde(plan.maze, plan.schaefchen, fog);
+
+  /// Ein Schäfchen ist aufgewacht (für Ton und Sprache).
+  void Function(SchafStand schaf)? onSchaefchenWach;
+
+  void _schaefchenWecken(double x, double y) {
+    for (final s in herde.figurBei(Point(x, y), ruhig: animationenAus)) {
+      onSchaefchenWach?.call(s);
+    }
+  }
+
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
     if (d == 1) {
@@ -307,6 +322,7 @@ class LevelSession {
     sammleSternchen(c);
     // Auch wenn ein großer Schritt über die Kreuzung hinausführt.
     _laternenAnzuenden(c.x.toDouble(), c.y.toDouble());
+    _schaefchenWecken(c.x.toDouble(), c.y.toDouble());
   }
 
   /// Die Strecke, auf der die Figur gerade läuft, in [spur] aufnehmen und
@@ -333,6 +349,7 @@ class LevelSession {
 
     if (activePuzzle == null) {
       _laternen.uhrenWeiter(dt * 1000);
+      herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -371,6 +388,8 @@ class LevelSession {
         }
       }
       _laternenAnzuenden(mover.x, mover.y);
+      _schaefchenWecken(mover.x, mover.y);
+      herde.aufstellen(dt * 1000, warten: activePuzzle != null);
       _betritt();
       if (_vorDemTor) {
         _stehMs += dt * 1000;

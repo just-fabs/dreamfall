@@ -16,9 +16,9 @@ import '../helpers/audioplayers_kanal.dart';
 /// Abfragen je Frame wachsen nicht (Probe H1 des Opus-Berichts: 0 → 112).
 ///
 /// Obergrenze der Effekt-Spieler (R6-01, ein fester Spieler je Ton):
-/// 6 Kurz-Töne × 3 + 10 häufige Effekte × 2 + 29 seltene Töne × 1 = 67,
+/// 6 Kurz-Töne × 3 + 10 häufige Effekte × 2 + 30 seltene Töne × 1 = 68,
 /// dazu Musik (1) und Stimme (1).
-const _obergrenzeEffekte = 67;
+const _obergrenzeEffekte = 68;
 
 class _StummerSprachSpieler implements SprachSpieler {
   @override

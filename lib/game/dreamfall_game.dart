@@ -10,6 +10,7 @@ import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/hilfe.dart';
 import 'package:dreamfall/core/items.dart';
 import 'package:dreamfall/core/laternen_stand.dart';
+import 'package:dreamfall/core/schaefchen_stand.dart';
 import 'package:dreamfall/core/level_ende.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/level_session.dart';
@@ -19,6 +20,7 @@ import 'package:dreamfall/core/wegweiser.dart';
 import 'package:dreamfall/game/components.dart';
 import 'package:dreamfall/game/glitzerspur.dart';
 import 'package:dreamfall/game/laternen.dart';
+import 'package:dreamfall/game/schaefchen.dart';
 import 'package:dreamfall/game/nebel_stau.dart';
 import 'package:dreamfall/game/sternchen.dart';
 import 'package:dreamfall/game/wegweiser.dart';
@@ -35,9 +37,9 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Ansage einer Laterne (11.3): Text, obere linke Ecke in Bildschirm-Pixeln
+/// Ansage einer Laterne oder eines Schäfchens (11.2, 11.3): Text, obere linke Ecke in Bildschirm-Pixeln
 /// und ob der Text gerade gewechselt hat, also vorgelesen wird.
-typedef LaternenAnsage = ({String text, Offset ort, bool ansagen});
+typedef DingAnsage = ({String text, Offset ort, bool ansagen});
 
 /// Daten für das HUD. Gleichheit verhindert, dass das HUD jeden Frame
 /// neu gebaut wird.
@@ -60,6 +62,7 @@ class HudData {
     this.tor,
     this.torOrt = Offset.zero,
     this.laternen = const [],
+    this.schaefchen = const [],
   });
 
   final int level;
@@ -105,7 +108,10 @@ class HudData {
 
   /// Semantik der Laternen, je Laterne ein Platz (`null` unter dem Nebel).
   /// Ändert sich wie [tor] nur beim Wechsel.
-  final List<LaternenAnsage?> laternen;
+  final List<DingAnsage?> laternen;
+
+  /// Dasselbe für die Schäfchen.
+  final List<DingAnsage?> schaefchen;
 
   @override
   bool operator ==(Object other) =>
@@ -125,7 +131,8 @@ class HudData {
       other.wegweiserOrt == wegweiserOrt &&
       other.tor == tor &&
       other.torOrt == torOrt &&
-      listEquals(other.laternen, laternen);
+      listEquals(other.laternen, laternen) &&
+      listEquals(other.schaefchen, schaefchen);
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +151,7 @@ class HudData {
     tor,
     torOrt,
     Object.hashAll(laternen),
+    Object.hashAll(schaefchen),
   );
 }
 
@@ -683,6 +691,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     _torMsVorher = null;
     _hudTor = null;
     _hudLaternen = const [];
+    _hudSchaefchen = const [];
     _wasStarted = false;
     _hinweiseNeuesLevel();
     // Nebel steht: Begleiter „Ich bin dabei“ und schlafender Grummel (8.6.3).
@@ -708,6 +717,8 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     };
     // Laterne (11.3): Ton beim Anzünden, die Figur hält nicht an.
     session.onLaterneAngezuendet = (_) => Sfx.play(Sound.laterne);
+    // Schäfchen (11.2): Ton beim Aufwachen, die Figur hält nicht an.
+    session.onSchaefchenWach = (_) => Sfx.play(Sound.maeh);
     // Stupser vor dem geschlossenen Tor (9.5): Tor wackelt, Schloss leuchtet.
     // Kein Effekt-Ton. (Sprache und Wegweiser: Teil d.)
     _torRegel = TorSprachRegel();
@@ -747,7 +758,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       SternHuepferComponent(sternEffekte, layout, _bildschirmOrt),
       DwellersComponent(layout, dreamWorld, _seed, _visible),
       NebelStauComponent(nebel),
-      BuddyComponent(_player, _buddy, dreamWorld),
+      KetteComponent(session, layout, _player, _buddy, dreamWorld),
       _player,
       FirefliesComponent(layout, _seed, _visible, dreamWorld),
       nebel,
@@ -919,36 +930,59 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   String? _hudTor;
   Offset _hudTorOrt = Offset.zero;
   Offset _hudWegweiserOrt = Offset.zero;
-  List<LaternenAnsage?> _hudLaternen = const [];
+  List<DingAnsage?> _hudLaternen = const [];
+  List<DingAnsage?> _hudSchaefchen = const [];
 
-  /// Text und Ort der Laternen-Ansagen, neu nur beim Wechsel. Wird ein
-  /// Wechsel angesagt, liegt der Ort im freien Bereich, auch wenn die Laterne
-  /// gerade nicht im Bild ist: Sonst fiele die Ansage weg.
-  void _laternenAnsagen() {
-    final alt = _hudLaternen;
-    final frei = freierBereich;
+  /// Text und Ort der Ansagen für Laternen und Schäfchen, neu nur beim
+  /// Wechsel. Wird ein Wechsel angesagt, liegt der Ort im freien Bereich, auch
+  /// wenn das Ding gerade nicht im Bild ist: Sonst fiele die Ansage weg.
+  void _dingAnsagen() {
     _hudLaternen = [
       for (final (i, s) in session.laternen.indexed)
-        if (laternenAnsage(session, s) case final text?)
-          if (i < alt.length && alt[i]?.text == text)
-            alt[i]
-          else
-            _neueAnsage(s, text, frei)
-        else
-          null,
+        _ansage(
+          _hudLaternen.elementAtOrNull(i),
+          laternenAnsage(session, s),
+          () => laternenOrt(layout, s.laterne),
+          const Size(8, 14),
+          ansagen: s.zustand != LaternenZustand.aus,
+        ),
+    ];
+    _hudSchaefchen = [
+      for (final (i, s) in session.herde.staende.indexed)
+        _ansage(
+          _hudSchaefchen.elementAtOrNull(i),
+          schafAnsage(session, s),
+          () => schafOrt(layout, s) - const Offset(8, 5),
+          const Size(16, 10),
+          ansagen: s.zustand != SchafZustand.schlaeft,
+        ),
     ];
   }
 
-  LaternenAnsage _neueAnsage(LaternenStand s, String text, Rect frei) {
-    final ort = _bildschirmOrt(laternenOrt(layout, s.laterne));
-    final ansagen = s.zustand != LaternenZustand.aus;
+  DingAnsage? _ansage(
+    DingAnsage? alt,
+    String? text,
+    Offset Function() welt,
+    Size groesse, {
+    required bool ansagen,
+  }) {
+    if (text == null) return null;
+    if (alt?.text == text) return alt;
+    final ort = _bildschirmOrt(welt());
+    final frei = freierBereich;
     return (
       text: text,
       ansagen: ansagen,
       ort: ansagen
           ? Offset(
-              ort.dx.clamp(frei.left, max(frei.left, frei.right - 8)),
-              ort.dy.clamp(frei.top, max(frei.top, frei.bottom - 14)),
+              ort.dx.clamp(
+                frei.left,
+                max(frei.left, frei.right - groesse.width),
+              ),
+              ort.dy.clamp(
+                frei.top,
+                max(frei.top, frei.bottom - groesse.height),
+              ),
             )
           : ort,
     );
@@ -979,7 +1013,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
         );
       }
     }
-    _laternenAnsagen();
+    _dingAnsagen();
     hud.value = HudData(
       level: level,
       seconds: fog.remainingSeconds.ceil(),
@@ -996,6 +1030,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       tor: torText,
       torOrt: _hudTorOrt,
       laternen: _hudLaternen,
+      schaefchen: _hudSchaefchen,
       fluege: [
         for (final e in sternEffekte.aktiv)
           if (e.ms >= sternHuepferMs &&

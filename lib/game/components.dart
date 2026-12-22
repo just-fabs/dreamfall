@@ -883,54 +883,6 @@ class PlayerComponent extends Component {
   }
 }
 
-/// Der Begleiter läuft der Figur auf ihrem Weg hinterher.
-class BuddyComponent extends Component {
-  BuddyComponent(this.player, this.sprite, this.world) : super(priority: 3);
-
-  final PlayerComponent player;
-  final PixelSprite sprite;
-  final DreamWorld world;
-  final List<Offset> _trail = [];
-  double t = 0;
-
-  static const _distance = 15.0;
-
-  @override
-  void update(double dt) {
-    t += dt;
-    final head = Offset(player.position.x, player.position.y);
-    if (_trail.isEmpty || (_trail.last - head).distance >= 1) _trail.add(head);
-    if (_trail.length > 200) _trail.removeRange(0, _trail.length - 200);
-  }
-
-  Offset? _position() {
-    if (_trail.length < 2) return null;
-    var remaining = _distance;
-    for (var i = _trail.length - 1; i > 0; i--) {
-      final seg = _trail[i] - _trail[i - 1];
-      final len = seg.distance;
-      if (len >= remaining) {
-        return _trail[i] - seg * (remaining / len);
-      }
-      remaining -= len;
-    }
-    return null;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final g = Px(canvas);
-    final pos =
-        _position() ?? Offset(player.position.x - 11, player.position.y + 2);
-    final x = pos.dx.roundToDouble(), y = pos.dy.roundToDouble();
-    g.rect(x - 4, y + 6, 8, 2, world.shadow);
-    final bob = ((t * 3).floor() + 1) % 2;
-    final faceLeft = pos.dx > player.position.x;
-    g.image(sprite.image, x - 8, y - 9 - bob, flip: faceLeft);
-    g.flush();
-  }
-}
-
 /// Glühwürmchen und Sternenstaub über dem ganzen Level.
 class FirefliesComponent extends Component {
   FirefliesComponent(this.layout, int seed, this.visible, [this.world])

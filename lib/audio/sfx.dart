@@ -30,6 +30,7 @@ enum Sound {
   exhale,
   chime,
   laterne,
+  maeh,
 
   // Figuren-Sounds (UX-Spec (Vault) 8.6, Logik in figuren_sounds.dart).
   // Schnuffi (Hund), Robi (Roboter), Bäri (Teddy): je 3 Varianten.

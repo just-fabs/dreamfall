@@ -322,6 +322,13 @@ def effects():
         tone(hz('C4'), 0.13, 'sine', 0.32, glide_to=hz('G4'), attack=0.02,
              release=0.07),
         at(0.08, box(hz('E6'), 0.21, 0.22, tau=0.07, release=0.08)))
+    # Schäfchen wacht auf (ux-spec 11.2): kleines, verschlafenes Mäh. Ein
+    # weicher Puls sinkt ab und meckert dabei in der Lautstärke.
+    fx['maeh'] = [
+        v * (0.66 + 0.34 * math.cos(2 * math.pi * 13 * i / RATE))
+        for i, v in enumerate(lowpass(
+            tone(hz('E4'), 0.36, 'pulse', 0.4, duty=0.3, glide_to=hz('C4'),
+                 vibrato=7, vib_rate=13, attack=0.05, release=0.14), 1500))]
     return fx
 
 
@@ -673,7 +680,7 @@ def main():
         return
     os.makedirs(OUT, exist_ok=True)
     quiet = {'inhale': 0.7, 'exhale': 0.7, 'open': 0.7, 'puff': 0.7,
-             'tap': 0.9}
+             'tap': 0.9, 'maeh': 0.55}
     for name, s in effects().items():
         write_effect(name, s, quiet=quiet.get(name, 1.0))
     for name in PIECES:
