@@ -109,6 +109,10 @@ Future<DreamfallGame> starteSpiel(
       key: key,
       child: MaterialApp(
         key: UniqueKey(),
+        debugShowCheckedModeBanner: false,
+        // Ohne Material zeichnet Flutter Texte gelb unterstrichen.
+        builder: (_, child) =>
+            Material(type: MaterialType.transparency, child: child),
         home: SwipeControls(
           onSwipe: g.steer,
           child: GameWidget<DreamfallGame>(

@@ -5,27 +5,74 @@ import 'package:dreamfall/maze/maze.dart';
 /// Spiel-Bot für die Kennzahlen aus UX-Spec 11.10. Er spielt die echte
 /// [LevelSession]: läuft mit Nenngeschwindigkeit, wischt ohne Bedenkzeit und
 /// braucht für jedes Rätsel die geplante Zeit. Alles, was die Session selbst
-/// rechnet (Nebel, Lichtstoß, später Halt an Laternen), ist damit enthalten.
+/// rechnet (Nebel, Lichtstoß, Halt an Laternen), ist damit enthalten.
 
 /// Was im Labyrinth zu holen ist.
 enum DingArt { sternchen, schaefchen, laterne, versteck }
 
-/// Ein Ding und die Zelle, zu der der Bot dafür läuft.
+/// Ein Ding, sein Platz und die Zelle, zu der der Bot dafür läuft.
 class Ding {
-  const Ding(this.art, this.zelle);
+  const Ding(
+    this.art,
+    this.platz, {
+    Cell? zelle,
+    this.vorKristall2 = false,
+    this.erreichbar = true,
+  }) : zelle = zelle ?? platz;
 
   final DingArt art;
+  final Cell platz;
   final Cell zelle;
 
-  /// Das Versteck gilt nur bis Rätsel 2 (11.4).
-  bool get vorKristall2 => art == DingArt.versteck;
+  /// Nur vor Rätsel 2 zu holen: das Versteck (11.4) und alles hinter der Tür,
+  /// denn mit offener Tür endet das Level dort.
+  final bool vorKristall2;
+
+  /// Nicht zu holen ist, was hinter der Tür und hinter Kristall 2 liegt.
+  final bool erreichbar;
 }
 
-/// Die Dinge, die der gebaute [LevelPlan] enthält. **Nach dem Bau von Teil 11
-/// hier Schäfchen, Laternen und Versteck aus dem Plan ergänzen**, dann misst
-/// derselbe Bot mit Teil 11.
+/// Alle Dinge des Plans. Grummels Zelle ist gesperrt, solange er sich
+/// versteckt; der Bot läuft darum nur bis zur Zelle davor.
 List<Ding> dingeImPlan(LevelPlan plan) => [
   for (final c in plan.sternchen) Ding(DingArt.sternchen, c),
+  for (final c in plan.schaefchen) Ding(DingArt.schaefchen, c),
+  for (final l in plan.laternen) _laterne(plan, l.kreuzung),
+  if (plan.versteck case final v?)
+    Ding(
+      DingArt.versteck,
+      v,
+      zelle: zelleVorVersteck(plan),
+      vorKristall2: true,
+    ),
+];
+
+Ding _laterne(LevelPlan plan, Cell kreuzung) {
+  final weg = plan.maze.shortestPath(plan.maze.start, kreuzung);
+  final hinterTuer = weg.contains(plan.maze.exit);
+  return Ding(
+    DingArt.laterne,
+    kreuzung,
+    vorKristall2: hinterTuer,
+    erreichbar: !hinterTuer || !weg.contains(plan.crystals.last),
+  );
+}
+
+/// Nur was es schon vor den Aufgaben im Labyrinth gab.
+List<Ding> nurSternchen(LevelPlan plan) => [
+  for (final d in dingeImPlan(plan))
+    if (d.art == DingArt.sternchen) d,
+];
+
+/// Der einzige Nachbar des Verstecks.
+Cell zelleVorVersteck(LevelPlan plan) {
+  final v = plan.versteck!;
+  return plan.maze.neighbor(v, _offen(plan.maze, v).single);
+}
+
+List<Direction> _offen(Maze maze, Cell c) => [
+  for (final d in Direction.values)
+    if (maze.isOpen(c, d)) d,
 ];
 
 /// Ergebnis eines Durchgangs.
@@ -51,26 +98,23 @@ class BotErgebnis {
   /// Kleinster Abstand Figur zu Nebelkante in Zellreihen.
   double kleinsterAbstand = double.infinity;
 
-  /// Zeitpunkt, zu dem die Nebelkante zum ersten Mal eine halbe Reihe unter
-  /// der Zellreihe stand (Haltelinie einer Laterne dort).
-  final Map<int, double> haltelinieAb = {};
+  /// Laternen (von unten gezählt), an denen der Nebel stand.
+  final Set<int> halte = {};
 
-  /// Höhe der Figur über die Zeit, nur beim Laufen (nicht im Rätsel).
-  final List<(double, double)> lauf = [];
-
-  /// Bekäme das Kind einen Halt in Zellreihe [y] zu sehen? Der Halt dauert
-  /// eine halbe Reihenzeit; gezählt wird, wenn die Figur darin läuft und
-  /// höchstens [reihen] Reihen über der Laterne ist. Überschlag: Der Halt
-  /// selbst verschiebt den Nebel hier nicht.
-  bool haltZuSehen(int y, {double reihen = 5}) {
-    final ab = haltelinieAb[y];
-    if (ab == null) return false;
-    final bis = ab + 0.5 * plan.timeLimit / plan.maze.height;
-    return lauf.any((p) => p.$1 >= ab && p.$1 <= bis && p.$2 - y <= reihen);
-  }
+  /// Davon beim Laufen zu sehen: Die Figur läuft und ist höchstens
+  /// [sichtReihen] Reihen über der Laterne.
+  final Set<int> halteImBild = {};
+  static const sichtReihen = 5;
 
   /// Eingesammelte Sternchen laut Session.
   int sternchen = 0;
+
+  /// Abgegebene Schäfchen und angezündete Laternen laut Session.
+  int schaefchen = 0;
+  int laternen = 0;
+
+  /// Der Bot hat Grummel gefunden.
+  bool grummelGefunden = false;
 
   bool get eingeholt => status == LevelStatus.caught;
 
@@ -80,7 +124,11 @@ class BotErgebnis {
 
 /// Weg „nimmt alles mit“: je Raum die kürzeste Reihenfolge der Dinge und des
 /// Kristalls, dann weiter zum Tor bzw. zum Ausgang.
-List<Cell> wegMitAllem(LevelPlan plan, List<Ding> dinge) {
+List<Cell> wegMitAllem(LevelPlan plan, List<Ding> alle) {
+  final dinge = [
+    for (final d in alle)
+      if (d.erreichbar) d,
+  ];
   final maze = plan.maze;
   final abstaende = <Cell, Map<Cell, int>>{};
   int abstand(Cell a, Cell b) =>
@@ -105,6 +153,12 @@ List<Cell> wegMitAllem(LevelPlan plan, List<Ding> dinge) {
           continue;
         }
         final ziel = ding?.zelle ?? kristall;
+        // An Kristall 2 vorbei ginge sein Rätsel auf, zu früh für den Rest.
+        if (offen.any((d) => d != null && d.vorKristall2) &&
+            abstand(jetzt, kristall) + abstand(kristall, ziel) ==
+                abstand(jetzt, ziel)) {
+          continue;
+        }
         suche(
           ziel,
           [...bisher, ziel],
@@ -138,34 +192,86 @@ List<Cell> wegMitAllem(LevelPlan plan, List<Ding> dinge) {
   return weg;
 }
 
-/// Spielt [plan] entlang [weg] (Standard: der geplante, kürzeste Weg).
-/// [dt] ist der Zeitschritt beim Laufen, [dtRaetsel] der im Rätsel.
+/// Wischt für den Bot: folgt [weg] in einer laufenden [LevelSession].
+/// [sucheGrummel]: Liegt das Versteck direkt am Abzweig, wischt er dort in
+/// Grummels Richtung, denn Vorbeilaufen findet ihn nicht.
+class BotSteuerung {
+  BotSteuerung(this.session, this.weg, {this.sucheGrummel = false});
+
+  final LevelSession session;
+  final List<Cell> weg;
+  final bool sucheGrummel;
+  int wische = 0;
+
+  /// Er steht vor dem Tor, das noch nicht offen ist.
+  bool wartetAmTor = false;
+  int _i = 0;
+
+  /// Vor jedem Zeitschritt außerhalb der Rätsel aufrufen.
+  void wischeWennNoetig() {
+    final plan = session.plan, mover = session.mover;
+    wartetAmTor = false;
+    if (_i + 1 < weg.length && mover.cell == weg[_i + 1]) _i++;
+    if (_i + 1 >= weg.length || mover.cell != weg[_i]) return;
+    if (sucheGrummel &&
+        !mover.isMoving &&
+        session.versteck.aktiv &&
+        !session.versteck.gefunden &&
+        mover.cell == zelleVorVersteck(plan)) {
+      _wische(Maze.directionTo(mover.cell, plan.versteck!));
+      return;
+    }
+    final d = Maze.directionTo(weg[_i], weg[_i + 1]);
+    if (!session.torOffen &&
+        weg[_i] == plan.torUnten &&
+        weg[_i + 1] == plan.torOben) {
+      wartetAmTor = !mover.isMoving;
+    } else if (mover.moving != d && _amFeld(mover.progress)) {
+      _wische(d);
+    }
+  }
+
+  void _wische(Direction d) {
+    session.steer(d);
+    wische++;
+  }
+}
+
+/// Spielt [plan] und holt dabei [dinge] (Standard: nichts, der geplante,
+/// kürzeste Weg). [dt] ist der Zeitschritt beim Laufen, [dtRaetsel] der im
+/// Rätsel.
 BotErgebnis spiele(
   LevelPlan plan, {
-  List<Cell>? weg,
+  List<Ding>? dinge,
   double dt = 1 / 60,
   double dtRaetsel = 0.1,
 }) {
-  final route = weg ?? plan.route;
   final session = LevelSession(plan);
   final mover = session.mover;
   final e = BotErgebnis(plan);
+  final bot = BotSteuerung(
+    session,
+    dinge == null ? plan.route : wegMitAllem(plan, dinge),
+    sucheGrummel: dinge?.any((d) => d.art == DingArt.versteck) ?? false,
+  );
 
   void schritt(double sekunden) {
     session.update(sekunden);
     final kante = session.fog.edge;
     if (kante > e.nebelMax) e.nebelMax = kante;
-    final zeit = e.laufzeit + e.raetselzeit;
-    for (var y = e.haltelinieAb.length; kante >= y - 0.5; y++) {
-      e.haltelinieAb[y] = zeit;
+    for (final (i, l) in session.laternen.indexed) {
+      if (!l.haeltNebel) continue;
+      e.halte.add(i);
+      if (session.activePuzzle == null &&
+          mover.y - l.laterne.kreuzung.y <= BotErgebnis.sichtReihen) {
+        e.halteImBild.add(i);
+      }
     }
-    if (session.activePuzzle == null) e.lauf.add((zeit, mover.y));
     final abstand = mover.y - kante;
     if (abstand < e.kleinsterAbstand) e.kleinsterAbstand = abstand;
   }
 
-  var i = 0;
-  // Notbremse: Kein Durchgang dauert länger als das Zeitlimit.
+  // Notbremse: Kein Durchgang dauert länger als das doppelte Zeitlimit.
   while (session.status == LevelStatus.playing &&
       e.laufzeit + e.raetselzeit < 2 * plan.timeLimit) {
     final kristall = session.activePuzzle;
@@ -180,26 +286,18 @@ BotErgebnis spiele(
       if (session.status == LevelStatus.playing) session.solvePuzzle();
       continue;
     }
-    if (i + 1 < route.length && mover.cell == route[i + 1]) i++;
-    if (i + 1 < route.length && mover.cell == route[i]) {
-      final d = Maze.directionTo(route[i], route[i + 1]);
-      final vorTor =
-          !session.torOffen &&
-          route[i] == plan.torUnten &&
-          route[i + 1] == plan.torOben;
-      if (vorTor) {
-        if (!mover.isMoving) e.warten += dt;
-      } else if (mover.moving != d && _amFeld(mover.progress)) {
-        session.steer(d);
-        e.wische++;
-      }
-    }
+    bot.wischeWennNoetig();
+    if (bot.wartetAmTor) e.warten += dt;
     schritt(dt);
     e.laufzeit += dt;
   }
   e
     ..status = session.status
-    ..sternchen = session.sternchenGefunden;
+    ..wische = bot.wische
+    ..sternchen = session.sternchenGefunden
+    ..schaefchen = session.schaefchenAbgegeben
+    ..laternen = session.laternen.where((l) => l.anMs != null).length
+    ..grummelGefunden = session.versteck.gefunden;
   return e;
 }
 
@@ -211,8 +309,8 @@ int entscheidungen(LevelPlan plan, List<Ding> dinge) {
   final aufWeg = plan.route.toSet();
   final abzweige = <(Cell, Cell)>{};
   for (final d in dinge) {
-    if (aufWeg.contains(d.zelle)) continue;
-    final pfad = plan.maze.shortestPath(plan.maze.start, d.zelle);
+    if (aufWeg.contains(d.platz)) continue;
+    final pfad = plan.maze.shortestPath(plan.maze.start, d.platz);
     final letzte = pfad.lastIndexWhere(aufWeg.contains);
     abzweige.add((pfad[letzte], pfad[letzte + 1]));
   }
