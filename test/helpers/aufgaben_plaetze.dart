@@ -5,9 +5,9 @@ import 'package:dreamfall/maze/maze.dart';
 
 import 'maze_kennzahlen.dart' show oeffnungen;
 
-/// Plätze für die Aufgaben im Labyrinth (UX-Spec 11.1 bis 11.4), nur zum
-/// Zählen vor dem Bau. Der Generator im Spiel kennt sie noch nicht; nach dem
-/// Bau prüft der Generator-Test die echten Plätze aus dem `LevelPlan`.
+/// Plätze für die Aufgaben im Labyrinth (UX-Spec 11.1 bis 11.4), zum Zählen
+/// und als unabhängige Gegenprobe zum Generator im Spiel
+/// (`labyrinth_aufgaben_plaetze_test.dart`).
 
 /// Höchstzahlen je Level (Tabelle in 11.0).
 int sollSchaefchen(int level) => level <= 2 ? 0 : (level <= 6 ? 1 : 2);
@@ -72,6 +72,7 @@ class AufgabenPlaetze {
       if (y == plan.torReihe) continue;
       for (var x = 0; x < maze.width; x++) {
         final c = Cell(x, y);
+        if (c == maze.exit || plan.crystals.contains(c)) continue;
         if (oeffnungen(maze, c) >= 3 && abstandZumWeg[c]! <= 2) {
           kreuzungen.add(c);
         }

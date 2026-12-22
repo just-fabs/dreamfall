@@ -126,6 +126,11 @@ List<Decor> placeDecor(WorldLayout l, LevelPlan plan, DreamWorld world) {
     for (final c in plan.crystals) l.cellTile(c),
     // Sternchen zuerst: Die Deko weicht ihren Plätzen aus (Stufe 2).
     for (final c in plan.sternchen) l.cellTile(c),
+    // Ebenso den Plätzen der Aufgaben (11.1). An der Kreuzung liegt der
+    // Lichtkreis der Laterne.
+    for (final c in plan.schaefchen) l.cellTile(c),
+    if (plan.versteck case final c?) l.cellTile(c),
+    for (final laterne in plan.laternen) l.cellTile(laterne.kreuzung),
   };
   final (sr, sc) = l.cellTile(plan.maze.start);
 
@@ -150,9 +155,10 @@ List<Decor> placeDecor(WorldLayout l, LevelPlan plan, DreamWorld world) {
 
   final types = switch (world) {
     DreamWorld.wolkenwiese => [
-      'sheep', 'pond', 'mush', 'sheep', 'mush', 'flowers', 'flowers', //
+      // Keine Deko-Schafe: Ein Kind hielte sie für Schäfchen zum Retten.
+      'flowers', 'pond', 'mush', 'flowers', 'mush', 'flowers', 'flowers', //
     ],
-    DreamWorld.spielzimmer => ['teddy', 'ball', 'blocks', 'sheep', 'ball', 'blocks'],
+    DreamWorld.spielzimmer => ['teddy', 'ball', 'blocks', 'blocks', 'ball', 'blocks'],
     DreamWorld.unterwasser => [
       'seegras', 'muschel', 'seestern', 'blasen', 'amphore', 'faecher', //
       'seegras', 'seestern', 'blasen', 'faecher',

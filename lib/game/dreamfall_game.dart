@@ -12,6 +12,7 @@ import 'package:dreamfall/core/items.dart';
 import 'package:dreamfall/core/level_ende.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/level_session.dart';
+import 'package:dreamfall/core/level_wahl.dart';
 import 'package:dreamfall/core/tor_ansicht.dart';
 import 'package:dreamfall/core/wegweiser.dart';
 import 'package:dreamfall/game/components.dart';
@@ -620,8 +621,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   Rect _visible() => camera.visibleWorldRect;
 
   /// [wieder]: Neustart nach „eingeholt“ – Labyrinth, Kristalle, Weg und
-  /// Sternchen des abgebrochenen Durchgangs bleiben, nur Rätselzeiten und
-  /// Zeitlimit folgen dem aktuellen Rang.
+  /// alle Plätze des abgebrochenen Durchgangs bleiben, nur Rätselzeiten und
+  /// Zeitlimit folgen dem aktuellen Rang. Ein neues Level zieht seinen Seed
+  /// neu, bis alle Dinge Platz haben ([waehleLevelPlan]).
   void _startLevel({LevelPlan? wieder}) {
     world.removeAll(world.children);
     final plan = wieder != null
@@ -637,17 +639,22 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
             gruselstufe: gruselstufe,
             balancing: balancing,
           )
-        : LevelPlan.generate(
-            level: level,
-            seed: _seed,
-            gruselstufe: gruselstufe,
-            balancing: balancing,
-            alter: alter,
-            mischSeed: mischSeed,
-            durchlauf: durchlauf,
-            neueSpieleAb: neueSpieleAb,
-            rangFor: _rangFuer,
+        : waehleLevelPlan(
+            ersterSeed: _seed,
+            erzeuge: (seed) => LevelPlan.generate(
+              level: level,
+              seed: seed,
+              gruselstufe: gruselstufe,
+              balancing: balancing,
+              alter: alter,
+              mischSeed: mischSeed,
+              durchlauf: durchlauf,
+              neueSpieleAb: neueSpieleAb,
+              rangFor: _rangFuer,
+            ),
           );
+    // Bewohner, Glühwürmchen und Rätsel folgen dem gewählten Seed.
+    _seed = plan.seed;
     layout = WorldLayout(plan.maze);
     dreamWorld = DreamWorld.forLevel(level);
     final decor = placeDecor(layout, plan, dreamWorld);
