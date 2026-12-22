@@ -250,11 +250,12 @@ class _HudState extends State<Hud> with SingleTickerProviderStateMixin {
                         child: const SizedBox.expand(),
                       ),
                     ),
-                  // Laternen und Schäfchen (11.2, 11.3): nur die Ansage, wie
+                  // Laternen, Schäfchen, Versteck (11.2 bis 11.4): nur die Ansage, wie
                   // beim Tor.
                   for (final (art, liste, b, h) in [
                     ('laterne', d.laternen, 8.0, 14.0),
                     ('schaefchen', d.schaefchen, 16.0, 10.0),
+                    ('versteck', [d.versteck], 16.0, 16.0),
                   ])
                     for (final (i, l) in liste.indexed)
                       if (l != null)

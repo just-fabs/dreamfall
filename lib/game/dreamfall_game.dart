@@ -23,6 +23,7 @@ import 'package:dreamfall/game/laternen.dart';
 import 'package:dreamfall/game/schaefchen.dart';
 import 'package:dreamfall/game/nebel_stau.dart';
 import 'package:dreamfall/game/sternchen.dart';
+import 'package:dreamfall/game/versteck.dart';
 import 'package:dreamfall/game/wegweiser.dart';
 import 'package:dreamfall/game/world.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -37,7 +38,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Ansage einer Laterne oder eines Schäfchens (11.2, 11.3): Text, obere linke Ecke in Bildschirm-Pixeln
+/// Ansage einer Laterne, eines Schäfchens oder des Verstecks (11.2 bis 11.4): Text, obere linke Ecke in Bildschirm-Pixeln
 /// und ob der Text gerade gewechselt hat, also vorgelesen wird.
 typedef DingAnsage = ({String text, Offset ort, bool ansagen});
 
@@ -63,6 +64,7 @@ class HudData {
     this.torOrt = Offset.zero,
     this.laternen = const [],
     this.schaefchen = const [],
+    this.versteck,
   });
 
   final int level;
@@ -114,6 +116,9 @@ class HudData {
   /// Dasselbe für die Schäfchen.
   final List<DingAnsage?> schaefchen;
 
+  /// Dasselbe für Grummel im Versteck.
+  final DingAnsage? versteck;
+
   @override
   bool operator ==(Object other) =>
       other is HudData &&
@@ -133,7 +138,8 @@ class HudData {
       other.tor == tor &&
       other.torOrt == torOrt &&
       listEquals(other.laternen, laternen) &&
-      listEquals(other.schaefchen, schaefchen);
+      listEquals(other.schaefchen, schaefchen) &&
+      other.versteck == versteck;
 
   @override
   int get hashCode => Object.hash(
@@ -153,6 +159,7 @@ class HudData {
     torOrt,
     Object.hashAll(laternen),
     Object.hashAll(schaefchen),
+    versteck,
   );
 }
 
@@ -693,6 +700,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
     _hudTor = null;
     _hudLaternen = const [];
     _hudSchaefchen = const [];
+    _hudVersteck = null;
     _wasStarted = false;
     _hinweiseNeuesLevel();
     // Nebel steht: Begleiter „Ich bin dabei“ und schlafender Grummel (8.6.3).
@@ -758,11 +766,22 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       begleiter: begleiter,
       items: _getragen,
     );
+    session.grummelImBild = () => nebel.grummelImBild;
+    VersteckComponent versteck({required bool oben}) => VersteckComponent(
+      session,
+      layout,
+      stufe: levelGrummelStufe,
+      begleiter: begleiter,
+      items: _getragen,
+      oben: oben,
+    );
     world.addAll([
       StaticWorldComponent(ebenen.boden, priority: -2),
       GlitzerspurComponent(GlitzerSpur(session, layout), dreamWorld),
       LichtkreisComponent(session, layout, dreamWorld),
+      versteck(oben: false),
       StaticWorldComponent(ebenen.oben),
+      versteck(oben: true),
       LaternenComponent(session, layout, dreamWorld),
       BettComponent(session, layout, dreamWorld),
       _tor = TorComponent(session, layout, dreamWorld, () => _animRuht),
@@ -946,8 +965,9 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
   Offset _hudWegweiserOrt = Offset.zero;
   List<DingAnsage?> _hudLaternen = const [];
   List<DingAnsage?> _hudSchaefchen = const [];
+  DingAnsage? _hudVersteck;
 
-  /// Text und Ort der Ansagen für Laternen und Schäfchen, neu nur beim
+  /// Text und Ort der Ansagen für Laternen, Schäfchen und Versteck, neu nur beim
   /// Wechsel. Wird ein Wechsel angesagt, liegt der Ort im freien Bereich, auch
   /// wenn das Ding gerade nicht im Bild ist: Sonst fiele die Ansage weg.
   void _dingAnsagen() {
@@ -971,6 +991,16 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
           ansagen: s.zustand != SchafZustand.schlaeft,
         ),
     ];
+    _hudVersteck = _ansage(
+      _hudVersteck,
+      versteckAnsage(session),
+      () {
+        final (r, c) = layout.cellTile(session.versteck.platz!);
+        return Offset(layout.tileX(c), layout.tileY(r));
+      },
+      const Size(16, 16),
+      ansagen: true,
+    );
   }
 
   DingAnsage? _ansage(
@@ -1045,6 +1075,7 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       torOrt: _hudTorOrt,
       laternen: _hudLaternen,
       schaefchen: _hudSchaefchen,
+      versteck: _hudVersteck,
       fluege: [
         for (final e in sternEffekte.aktiv)
           if (e.fliegt && e.start != null)

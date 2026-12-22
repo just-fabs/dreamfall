@@ -9,6 +9,7 @@ import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/player_mover.dart';
 import 'package:dreamfall/core/schaefchen_stand.dart';
+import 'package:dreamfall/core/versteck_stand.dart';
 import 'package:dreamfall/maze/maze.dart';
 
 enum LevelStatus { playing, won, caught }
@@ -347,7 +348,10 @@ class LevelSession {
 
   void _torFeldPruefen() {
     final drauf = _aufTorFeld;
-    if (_imTorFeld && !drauf) _amTorAbgeben();
+    if (_imTorFeld && !drauf) {
+      _amTorAbgeben();
+      if (mover.y > plan.maze.torUnten!.y + 0.5) _versteckBeginnt();
+    }
     _imTorFeld = drauf;
   }
 
@@ -369,6 +373,24 @@ class LevelSession {
     }
   }
 
+  // ------------------------------------------------------ Versteck (11.4)
+
+  /// Grummels Versteck in diesem Durchgang.
+  late final VersteckStand versteck = VersteckStand(plan.versteck);
+
+  /// Ist Grummel an der Nebelkante gerade im Bild? Die Oberfläche setzt das.
+  /// Nur dann taucht er sichtbar ab.
+  bool Function()? grummelImBild;
+
+  /// Die Figur hat das offene Tor-Feld nach oben verlassen.
+  void _versteckBeginnt() {
+    final platz = versteck.platz;
+    if (platz == null || doorOpen || unterNebel(platz)) return;
+    versteck.beginne(
+      abtauchen: !animationenAus && (grummelImBild?.call() ?? false),
+    );
+  }
+
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
     if (d == 1) {
@@ -379,6 +401,7 @@ class LevelSession {
         // Auch wenn ein großer Schritt das Tor-Feld überspringt.
         _imTorFeld = false;
         _amTorAbgeben();
+        if (c == plan.maze.torOben) _versteckBeginnt();
       }
     }
     _letzteZelle = c;
@@ -415,6 +438,7 @@ class LevelSession {
       _laternen.uhrenWeiter(dt * 1000);
       herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
       _abgabenWeiter(dt * 1000);
+      versteck.weiter(dt * 1000);
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -449,6 +473,8 @@ class LevelSession {
         }
         if (plan.crystals.contains(c) && !solved.contains(c)) {
           activePuzzle = c;
+          // Beim Schrumpfen nach Rätsel 2 sitzt er wieder an der Kante.
+          if (c == plan.crystals.last) versteck.beende();
           onPuzzleReached?.call(c);
           break;
         }
@@ -472,6 +498,8 @@ class LevelSession {
     if (!started) return;
     fog.update(dt);
     _spurVerwehen();
+    final platz = versteck.platz;
+    if (platz != null && unterNebel(platz)) versteck.beende();
     // Im Rätsel stehen ihre Uhren, vor dem Nebel weichen sie trotzdem.
     herde.aufstellen(
       imRaetsel ? 0 : dt * 1000,

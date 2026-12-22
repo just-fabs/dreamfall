@@ -98,6 +98,10 @@ Map<GrummelSlot, Offset> grummelAnker(int cx, int cy, int r, int stufe) {
 /// löst sich der Saum in Nebelfetzen dieser Farbe auf (Level, 8.3.1).
 /// [items] sind die getragenen Items je Slot (IDs, 8.5.1); je nach Radius
 /// werden alle 7 Slots (r ≥ 20), vier (r ≥ 10) oder nur der Kopf gezeigt.
+///
+/// Für das Versteck (11.4): [ohneSaum] führt den Körper gerade nach unten
+/// weiter, [ohrenHoch] hebt die Öhrchen um 1 px, [lachAugen] zeichnet Bögen
+/// statt der Kulleraugen.
 void drawGrummelStufe(
   Px g,
   int cx,
@@ -109,6 +113,9 @@ void drawGrummelStufe(
   Begleiter? begleiter,
   Color? nebel,
   Map<ItemSlot, String> items = const {},
+  bool ohneSaum = false,
+  bool ohrenHoch = false,
+  bool lachAugen = false,
 }) {
   final st = stufe.clamp(0, 8);
   final rr = max(4, r);
@@ -126,9 +133,10 @@ void drawGrummelStufe(
   // Kuppel oben (0,92 · r), sanfter Wellensaum unten (Amplitude 1 px).
   for (var x = -rr; x <= rr; x++) {
     final top = (-sqrt(max(0, rr * rr - x * x)) * 0.92).round();
-    final bot =
-        (rr * 0.72 + sin((x + t * 5) / 2.2) + (x.abs() > rr * 0.85 ? -2 : 0))
-            .round();
+    final bot = ohneSaum
+        ? rr
+        : (rr * 0.72 + sin((x + t * 5) / 2.2) + (x.abs() > rr * 0.85 ? -2 : 0))
+              .round();
     bots[x] = bot;
     for (var y = top; y <= bot; y++) {
       final mx = x + rr + 3, my = y + rr + 3;
@@ -139,7 +147,7 @@ void drawGrummelStufe(
   if (rr >= 6) {
     final re = max(1.5, rr / 6);
     for (final sd in [-1, 1]) {
-      final hx = (sd * rr * 0.55).round(), hy = (-rr * 0.82).round();
+      final hx = (sd * rr * 0.55).round(), hy = (-rr * 0.82).round() - (ohrenHoch ? 1 : 0);
       for (var dy = -re.ceil(); dy <= re.ceil(); dy++) {
         for (var dx = -re.ceil(); dx <= re.ceil(); dx++) {
           if (dx * dx + dy * dy > re * re) continue;
@@ -208,6 +216,12 @@ void drawGrummelStufe(
   final iris = freundlich ? _iris2 : _iris1;
   for (final sd in [-1, 1]) {
     final ex = cx + sd * abstand;
+    if (lachAugen) {
+      for (var xx = -er; xx <= er; xx++) {
+        g.px(ex + xx, ey - 1 + (1.5 * xx * xx / (er * er)).round(), _out);
+      }
+      continue;
+    }
     if (blink) {
       g.rect(ex - er, ey, er * 2 + 1, 1, _out);
       continue;
@@ -249,7 +263,7 @@ void drawGrummelStufe(
 
   g.flush();
   // Stufe 0: weiche Brauen, innere Enden oben (bekümmert, aber süß).
-  if (st == 0 && rr >= 6 && !blink) {
+  if (st == 0 && rr >= 6 && !blink && !lachAugen) {
     final by = ey - er - 2;
     for (final sd in [-1, 1]) {
       final ex = cx + sd * abstand;

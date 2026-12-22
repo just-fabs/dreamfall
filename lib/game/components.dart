@@ -7,6 +7,7 @@ import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/items.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/core/tor_ansicht.dart';
+import 'package:dreamfall/core/versteck_stand.dart';
 import 'package:dreamfall/game/laternen.dart';
 import 'package:dreamfall/game/nebel_form.dart';
 import 'package:dreamfall/game/world.dart';
@@ -1262,6 +1263,18 @@ class FogComponent extends Component {
     _zeichneKante(canvas, x0, x1, v.bottom + 4, form: f, bis: f.linie);
   }
 
+  /// Mitte von Grummel an der Kante, ohne Abtauchen. Im Halt sitzt er auf der
+  /// gestauten Kante.
+  (int, int) get _grummelOrt {
+    final x = (_grummelX ?? layout.width / 2).round();
+    return (x, fogTop.round() + 1 + (form?.hub(x) ?? 0));
+  }
+
+  /// Ist ein Stück von Grummel an der Kante im Bild? Bis zu 8 px ragt die
+  /// Mütze über ihn hinaus.
+  bool get grummelImBild =>
+      _grummelOrt.$2 - spriteRadius(_faktor) - 8 < visible().bottom;
+
   @override
   void render(Canvas canvas) {
     final v = visible();
@@ -1319,10 +1332,18 @@ class FogComponent extends Component {
       g.px(sx, sy + 1, c);
     }
 
-    // Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
-    final gx = (_grummelX ?? layout.width / 2).round();
-    // Im Halt sitzt er auf der gestauten Kante.
-    final gy = top0.round() + 1 + (f?.hub(gx) ?? 0);
+    if (!session.versteck.lugt) _zeichneGrummel(canvas, g, f);
+    g.flush();
+  }
+
+  /// Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
+  void _zeichneGrummel(Canvas canvas, Px g, NebelForm? f) {
+    final (gx, kante) = _grummelOrt;
+    // Ins Versteck taucht er 6 px tief ab, der Nebel vor ihm bleibt stehen.
+    final versteck = session.versteck;
+    final gy = versteck.tauchtAb
+        ? kante + (6 * versteck.ms / VersteckStand.tauchMs).round()
+        : kante;
     final rr = spriteRadius(_faktor);
     final nebelHier = nebelPhasen[_phaseAn(gx, gy)];
     drawGrummelStufe(
@@ -1356,7 +1377,7 @@ class FogComponent extends Component {
       }
     }
     // Der Nebel vor Grummels Saum: er löst sich darin auf.
-    final sx = gx - rr - 6, sy = gy + max(2, rr - 6), sb = 2 * rr + 13;
+    final sx = gx - rr - 6, sy = kante + max(2, rr - 6), sb = 2 * rr + 13;
     if (f == null) {
       g.rect(sx, sy, sb, 12, nebelHier.fuellung);
     } else {
@@ -1371,7 +1392,6 @@ class FogComponent extends Component {
         }
       }
     }
-    g.flush();
   }
 }
 
