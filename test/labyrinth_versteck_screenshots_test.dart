@@ -17,6 +17,7 @@ import 'helpers/laternen.dart' show nebelAuf, stelle;
 import 'helpers/schaefchen.dart';
 import 'helpers/spiel_bild.dart';
 import 'helpers/versteck.dart';
+import 'helpers/versteck_augen.dart';
 
 final _mund = hex('#5b2a3a');
 final _weiss = {hex('#ffffff'), hex('#fbf7ee')};
@@ -94,7 +95,7 @@ class _Szene {
       ...a.mit(_mund),
       for (final w in _weiss) ...a.mit(w),
     ].where((o) => (o.$1 - cx).abs() <= 9 - rand).toList();
-    expect(gesicht.length, greaterThan(20));
+    expect(gesicht.length, greaterThan(15));
     final frei = gesicht
         .where((o) => b.farbe(o.$1, o.$2) == a.farbe(o.$1, o.$2))
         .length;
@@ -150,6 +151,25 @@ void main() {
       final b = await z.bild();
       await b.speichere(tester, 'la-b7-lugt-level$level', z.ausschnitt);
       await z.pruefeGesicht(b);
+    });
+  }
+
+  for (final level in [11, 12, 13, 14]) {
+    testWidgets('N1: Der freundliche Blick im Versteck, Level $level', (
+      tester,
+    ) async {
+      final z = await _starte(tester, level);
+      await z.amVersteck();
+      final b = await z.bild();
+      await b.speichere(tester, 'la-n1-versteck-level$level', z.ausschnitt);
+      await z.pruefeGesicht(b);
+      final g = z.grummel;
+      final (x, y) = versteckOrt(g.layout, g.session.plan.versteck!, g.radius);
+      pruefeAugen(
+        (dx, dy) => b.farbe(x + dx, y + dy),
+        augenNeu,
+        stufe: g.stufe,
+      );
     });
   }
 

@@ -155,6 +155,15 @@ void main() {
     }
   }
 
+  testWidgets('N1: Der Blick beim Finden, Level 11 bei 100 und 600 ms', (
+    tester,
+  ) async {
+    final z = await _starte(tester, 11, Direction.right);
+    await z.finde();
+    await z.bei(100, 'la-n1-finden-level11-100');
+    await z.bei(600, 'la-n1-finden-level11-600');
+  });
+
   testWidgets('LA-46: In Level 15 ist kein Schrumpfen zu sehen', (
     tester,
   ) async {

@@ -6,6 +6,8 @@ import 'package:dreamfall/pixel/grummel.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/versteck_augen.dart';
+
 /// Schalter von `drawGrummelStufe` für das Versteck (Design-Spec 1.7).
 
 const _breite = 96, _mitte = 48;
@@ -68,6 +70,101 @@ void main() {
       jetzt.add(h);
     }
     expect(jetzt, _vorher);
+  });
+
+  group('Augen im Versteck', () {
+    Future<Uint8List> bild(
+      int r,
+      int stufe, {
+      bool versteckAugen = true,
+      bool lachAugen = false,
+      bool schlaeft = false,
+      bool lugt = false,
+      double t = 0.5,
+    }) => _bild(
+      (g) => drawGrummelStufe(
+        g,
+        _mitte,
+        _mitte,
+        r,
+        stufe,
+        t,
+        sleeping: schlaeft,
+        ohneSaum: lugt,
+        ohrenHoch: lugt,
+        lachAugen: lachAugen,
+        versteckAugen: versteckAugen,
+      ),
+    );
+
+    test('N1-1: Radius 7, beide Augen nach dem Raster der Design-Spec 1.7, '
+        'der Glanzpunkt nicht gespiegelt', () async {
+      for (var stufe = 1; stufe <= 7; stufe++) {
+        for (final lugt in [false, true]) {
+          for (final (raster, neu) in [
+            (augenNeu, true),
+            (augenBisher, false),
+          ]) {
+            final d = await bild(7, stufe, versteckAugen: neu, lugt: lugt);
+            pruefeAugen(
+              (x, y) {
+                final i = ((_mitte + y) * _breite + _mitte + x) * 4;
+                return Color.fromARGB(d[i + 3], d[i], d[i + 1], d[i + 2]);
+              },
+              raster,
+              stufe: stufe,
+              wo: 'neu $neu, lugt $lugt,',
+            );
+          }
+        }
+      }
+    });
+
+    test('N1-1: Außerhalb der Augen ändert der Schalter keinen '
+        'Pixel', () async {
+      for (var stufe = 0; stufe <= 8; stufe++) {
+        final neu = await bild(7, stufe);
+        final alt = await bild(7, stufe, versteckAugen: false);
+        for (var i = 0; i < neu.length; i++) {
+          final x = (i ~/ 4) % _breite - _mitte, y = i ~/ 4 ~/ _breite - _mitte;
+          // Der Rand der bisherigen Augen reicht bis Spalte 7 und Zeile 1.
+          if (x.abs() <= 7 && y >= -4 && y <= 1) continue;
+          expect(neu[i], alt[i], reason: 'Stufe $stufe, $x $y');
+        }
+      }
+    });
+
+    test('N1-2: Jeder andere Radius bleibt auch mit Schalter gleich', () async {
+      for (var stufe = 0; stufe <= 8; stufe++) {
+        for (final r in [4, 5, 6, 8, 9, 10, 14, 20]) {
+          expect(
+            await bild(r, stufe),
+            await bild(r, stufe, versteckAugen: false),
+            reason: 'Radius $r, Stufe $stufe',
+          );
+        }
+      }
+    });
+
+    test('Blinzeln, Schlafen und Lach-Augen gehen vor', () async {
+      for (var stufe = 0; stufe <= 8; stufe++) {
+        for (final (t, schlaeft, lacht) in [
+          (0.05, false, false),
+          (0.5, true, false),
+          (0.5, false, true),
+        ]) {
+          Future<Uint8List> mit(bool neu) => bild(
+            7,
+            stufe,
+            t: t,
+            schlaeft: schlaeft,
+            lachAugen: lacht,
+            versteckAugen: neu,
+          );
+          expect(await mit(true), await mit(false), reason: '$stufe $t $lacht');
+        }
+      }
+    });
   });
 
   group('Neue Schalter', () {
