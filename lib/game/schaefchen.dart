@@ -18,6 +18,10 @@ import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/schaf_sprite.dart';
 import 'package:flame/components.dart';
 
+/// Ein Z: sein linkes oberes weißes Pixel ab der Zellmitte (am Bett ab dessen
+/// Ecke) und ob es groß ist.
+typedef SchafZ = ({int x, int y, bool gross});
+
 /// Was von einem Schäfchen gerade zu sehen ist.
 class SchafAnsicht {
   const SchafAnsicht(this.bild, {this.hub = 0, this.links = false, this.zzz});
@@ -30,8 +34,8 @@ class SchafAnsicht {
   /// Nach links gespiegelt.
   final bool links;
 
-  /// Linkes oberes weißes Pixel des Z ab der Zellmitte und ob es groß ist.
-  final ({int x, int y, bool gross})? zzz;
+  /// Die Z über dem schlafenden Schäfchen im Seitengang, sonst `null`.
+  final List<SchafZ>? zzz;
 
   /// [schlafMs]: Uhr für Atmen und Zzz. [ruhig]: „Animationen entfernen“,
   /// ohne Zwischenbilder und Schleifen.
@@ -42,12 +46,12 @@ class SchafAnsicht {
   }) {
     if (s.zustand == SchafZustand.schlaeft) {
       if (ruhig) {
-        return const SchafAnsicht(
-          SchafBild.schlaeft1,
-          zzz: (x: 5, y: -11, gross: false),
-        );
+        return SchafAnsicht(SchafBild.schlaeft1, zzz: _zweiZ.first);
       }
-      return SchafAnsicht(_atmet(schlafMs), zzz: _zzz(5, -11, schlafMs));
+      return SchafAnsicht(
+        _atmet(schlafMs),
+        zzz: _zweiZ[schlafMs ~/ 400 % _zweiZ.length],
+      );
     }
     if (s.zustand == SchafZustand.imBett) {
       // Das Z gehört zum Bett, siehe [bettZzz].
@@ -79,18 +83,26 @@ class SchafAnsicht {
       (schlafMs ~/ 800).isEven ? SchafBild.schlaeft1 : SchafBild.schlaeft2;
 }
 
+/// Die sechs Stufen des kleinen und des großen Z zu je 400 ms (Design-Spec
+/// 1.4). Sie berühren weder einander noch das Schäfchen.
+const List<List<SchafZ>> _zweiZ = [
+  [(x: 5, y: -11, gross: false), (x: 9, y: -19, gross: true)],
+  [(x: 5, y: -11, gross: false), (x: 9, y: -20, gross: true)],
+  [(x: 5, y: -12, gross: false), (x: 10, y: -21, gross: true)],
+  [(x: 6, y: -13, gross: false), (x: 10, y: -22, gross: true)],
+  [(x: 5, y: -12, gross: false), (x: 10, y: -21, gross: true)],
+  [(x: 5, y: -11, gross: false), (x: 9, y: -20, gross: true)],
+];
+
 /// Ein Z, das in 2 s ab ([x], [y]) 9 px steigt und zur Hälfte groß wird.
-({int x, int y, bool gross}) _zzz(int x, int y, double ms) {
+SchafZ _zzz(int x, int y, double ms) {
   final z = ms % 2000 / 2000;
   return (x: x + (z * 3).round(), y: y - (z * 9).round(), gross: z >= 0.5);
 }
 
 /// Das Z über dem Bett, gemessen ab dessen Ecke. Es beginnt 700 ms nach der
 /// ersten Abgabe.
-({int x, int y, bool gross})? bettZzz(
-  LevelSession session, {
-  required bool ruhig,
-}) {
+SchafZ? bettZzz(LevelSession session, {required bool ruhig}) {
   final abgaben = session.herde.abgaben;
   if (abgaben.isEmpty) return null;
   if (ruhig) return (x: 21, y: -11, gross: false);
@@ -297,8 +309,9 @@ class KetteComponent extends Component {
     final sprite = schafSprite(a.bild);
     // Die Unterkante liegt 4 px unter der Mitte.
     g.image(sprite.image, x - 8, y + 5 - sprite.height - a.hub, flip: a.links);
-    final z = a.zzz;
-    if (z != null) zeichneSchafZ(g, x + z.x, y + z.y, gross: z.gross);
+    for (final z in a.zzz ?? const <SchafZ>[]) {
+      zeichneSchafZ(g, x + z.x, y + z.y, gross: z.gross);
+    }
   }
 
   /// Die Schäfchen im Bett, das hintere zuerst, und der Bettrand davor.

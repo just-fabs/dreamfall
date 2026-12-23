@@ -38,7 +38,7 @@ Future<Uint8List> _stufe(
   ui.Color? nebel,
 }) => _rendern(
   tester,
-  (g) => drawGrummelStufe(g, _cx, _cy, _r, stufe, t, nebel: nebel),
+  (g) => drawGrummelStufe(g, _cx, _cy, _r, stufe, t, nebel: nebel == null ? null : (_, _) => nebel),
 );
 
 int _unterschiede(Uint8List a, Uint8List b) {

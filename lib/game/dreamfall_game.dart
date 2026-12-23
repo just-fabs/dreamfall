@@ -883,6 +883,13 @@ class DreamfallGame extends FlameGame with KeyboardEvents {
       SternHuepferComponent(sternEffekte, layout, _bildschirmOrt),
       DwellersComponent(layout, dreamWorld, _seed, _visible),
       NebelStauComponent(nebel),
+      LichtglockeComponent(
+        session,
+        layout,
+        dreamWorld,
+        () => nebel.form,
+        flaeche: true,
+      ),
       KetteComponent(session, layout, _player, _buddy, dreamWorld),
       _player,
       FirefliesComponent(layout, _seed, _visible, dreamWorld),

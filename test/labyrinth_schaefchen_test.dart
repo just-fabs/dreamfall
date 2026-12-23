@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/laternen.dart' show nebelAuf, stelle;
 import 'helpers/schaefchen.dart';
+import 'helpers/versteck.dart' show Pixel;
 
 /// Schäfchen ohne Oberfläche (UX-Spec 11.2): wecken, einreihen, folgen.
 
@@ -60,11 +61,9 @@ void main() {
     final s = LevelSession(plaene(3, 1).first);
     final schaf = s.herde.staende.single;
     final bilder = <SchafBild>[];
-    final z = <({int x, int y, bool gross})>[];
     for (var i = 0; i < 40; i++) {
       final a = _ansicht(s, schaf);
       bilder.add(a.bild);
-      z.add(a.zzz!);
       expect(a.hub, 0);
       s.update(0.1);
     }
@@ -75,9 +74,6 @@ void main() {
         reason: '${i * 100} ms',
       );
     }
-    expect(z.first, (x: 5, y: -11, gross: false));
-    expect(z[10].gross, isTrue, reason: 'ab der Hälfte groß');
-    expect(z[19].y, lessThanOrEqualTo(-19));
     expect(schaf.zustand, SchafZustand.schlaeft);
     expect(schaf.ort, Point(schaf.platz.x, schaf.platz.y));
     expect(s.herde.kette, isEmpty);
@@ -87,9 +83,79 @@ void main() {
       s.update(0.1);
       final a = _ansicht(s, schaf);
       expect(a.bild, SchafBild.schlaeft1);
-      expect(a.zzz, (x: 5, y: -11, gross: false));
     }
   });
+
+  for (final ruhig in [false, true]) {
+    test('Schläft im Seitengang: in jedem Bild genau ein kleines und ein '
+        'großes Z, frei voneinander und vom Schäfchen'
+        '${ruhig ? ' (ruhig)' : ''}', () async {
+      // Linkes oberes weißes Pixel ab der Zellmitte, je 400 ms.
+      const klein = [(5, -11), (5, -11), (5, -12), (6, -13), (5, -12), (5, -11)];
+      const gross = [
+        (9, -19), (9, -20), (10, -21), (10, -22), (10, -21), (9, -20), //
+      ];
+      final s = LevelSession(plaene(3, 1).first, animationenAus: ruhig);
+      final layout = WorldLayout(s.plan.maze);
+      final figur = PlayerComponent(
+        s,
+        layout,
+        starBuddyA,
+        DreamWorld.wolkenwiese,
+      )..update(0);
+      final kette = KetteComponent(
+        s,
+        layout,
+        figur,
+        starBuddyB,
+        DreamWorld.wolkenwiese,
+      );
+      final platz = s.herde.staende.single.platz;
+      final m = layout.cellCenter(platz.x + 0.0, platz.y + 0.0);
+      final mx = m.dx.round(), my = m.dy.round();
+      final tinte = hex('#2b1c12');
+      for (var i = 0; i < 60; i++) {
+        final stufe = ruhig ? 0 : (s.herde.schlafMs + 1e-6) ~/ 400 % 6;
+        final b = await Pixel.von(
+          Rect.fromLTRB(mx - 12.0, my - 26.0, mx + 20.0, my + 8.0),
+          kette.render,
+        );
+        final wo = '${s.herde.schlafMs} ms';
+        // Alles über dem Schäfchen: Weiß, Tinte darum herum, sonst nichts.
+        Set<(int, int)> form((int, int) ort, List<String> z) => {
+          for (final (r, zeile) in z.indexed)
+            for (var c = 0; c < 3; c++)
+              if (zeile[c] == '#') (mx + ort.$1 + c, my + ort.$2 + r),
+        };
+        final k = form(klein[stufe], ['###', '.#.', '#..', '###']);
+        final g = form(gross[stufe], ['###', '..#', '.#.', '#..', '###']);
+        final weiss = k.union(g);
+        Set<(int, int)> rand(Iterable<(int, int)> von) => {
+          for (final (x, y) in von)
+            for (var dx = -1; dx <= 1; dx++)
+              for (var dy = -1; dy <= 1; dy++) (x + dx, y + dy),
+        };
+        expect(rand(k).intersection(rand(g)), isEmpty, reason: wo);
+        final zz = rand(weiss);
+        for (final (x, y) in b.orte) {
+          final f = b.farbe(x, y);
+          if (zz.contains((x, y))) {
+            expect(
+              f,
+              weiss.contains((x, y)) ? hex('#ffffff') : tinte,
+              reason: '$wo bei ${x - mx}, ${y - my}',
+            );
+          } else if (y < my - 5) {
+            expect(f, isNull, reason: '$wo bei ${x - mx}, ${y - my}');
+          } else if (f != null) {
+            // Ein Pixel des Schäfchens, mindestens 1 px frei bis zum Z.
+            expect(rand([(x, y)]).intersection(zz), isEmpty, reason: wo);
+          }
+        }
+        s.update(0.1);
+      }
+    });
+  }
 
   group('LA-04 Wecken (W1)', () {
     test('LA-04: Tiefe 1: Vorbeilaufen und Stehen am Abzweig weckt nicht, '

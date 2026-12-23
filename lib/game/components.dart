@@ -996,6 +996,14 @@ class FogComponent extends Component {
   /// die Kante formt.
   double _wellenT = 0;
 
+  /// Grummels Platz neben dem Licht einer Laterne (Design-Spec 1.6): Spalte
+  /// der Kreuzungsmitte, Seite (−1 links, 1 rechts) und wie weit er schon
+  /// dort ist (0 bis 1).
+  int _lichtMitte = 0;
+  int _lichtSeite = 1;
+  double _nebenLicht = 0;
+  bool _imHalt = false;
+
   double _faktor = 1;
   double _von = 1;
   double _nach = 1;
@@ -1086,6 +1094,43 @@ class FogComponent extends Component {
       if (_tween >= 1) _faktor = _nach;
     }
     _warWeg = weg;
+
+    if (halt != null) {
+      if (!_imHalt) {
+        _lichtMitte = halt.$1.dx.round();
+        _lichtSeite = _seiteAmLicht();
+      }
+      _nebenLicht = halt.$2.kante;
+    } else if (_nebenLicht > 0) {
+      // Ein Lichtstoß beendet den Halt sofort, Grummel geht in 200 ms zurück.
+      _nebenLicht = session.animationenAus
+          ? 0
+          : max(0.0, _nebenLicht - dt / 0.2);
+    }
+    _imHalt = halt != null;
+  }
+
+  ({int links, int rechts}) get _ueberstand =>
+      grummelUeberstand(spriteRadius(_faktor), stufe, items: items);
+
+  /// So nah darf Grummels Mitte der Kreuzungsmitte auf [seite] kommen: 2 px
+  /// bleiben zwischen ihm und dem Fuß der Lichtglocke frei.
+  int _abstandZumLicht(int seite) {
+    final u = _ueberstand;
+    return nebelDelleBreite + 3 + (seite < 0 ? u.rechts : u.links);
+  }
+
+  /// Die Seite, auf der Grummel gerade ist. Passt er dort nicht ins Bild, die
+  /// andere.
+  int _seiteAmLicht() {
+    final v = visible(), u = _ueberstand;
+    bool passt(int seite) {
+      final x = _lichtMitte + seite * _abstandZumLicht(seite);
+      return x - u.links >= v.left && x + u.rechts + 1 <= v.right;
+    }
+
+    final seite = _grummelX!.round() < _lichtMitte ? -1 : 1;
+    return passt(seite) || !passt(-seite) ? seite : -seite;
   }
 
   @override
@@ -1176,8 +1221,8 @@ class FogComponent extends Component {
       );
   }
 
-  /// Füllung und Kante. Im Halt mit [form], dann nur die Zeilen ab [ab] und
-  /// über [bis].
+  /// Füllung und Kante, im Halt mit [form]. Nur die Zeilen ab [ab] und über
+  /// [bis].
   void _zeichneKante(
     Canvas canvas,
     int x0,
@@ -1254,8 +1299,8 @@ class FogComponent extends Component {
     }
   }
 
-  /// Alles über der Haltelinie, solange eine Laterne den Nebel hält: Stau und
-  /// Fetzen. Liegt unter der Figur (LA-34, `NebelStauComponent`).
+  /// Alles über der Haltelinie, solange eine Laterne den Nebel hält: Stau,
+  /// Fetzen und Grummel. Liegt unter der Figur (LA-34, `NebelStauComponent`).
   void zeichneStau(Canvas canvas) {
     final f = form;
     if (f == null) return;
@@ -1268,13 +1313,33 @@ class FogComponent extends Component {
     _zeichneFetzen(g, x0, x1);
     g.flush();
     _zeichneKante(canvas, x0, x1, v.bottom + 4, form: f, bis: f.linie);
+    if (session.versteck.wegVonDerKante) return;
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTRB(x0 - 40, 0, x1 + 40, f.linie.toDouble()),
+        doAntiAlias: false,
+      );
+    _zeichneGrummel(canvas, g, f);
+    g.flush();
+    canvas.restore();
   }
 
-  /// Mitte von Grummel an der Kante, ohne Abtauchen. Im Halt sitzt er auf der
-  /// gestauten Kante.
+  /// Mitte von Grummel an der Kante, ohne Abtauchen. Im Halt sitzt er neben
+  /// dem Licht auf der gestauten Kante. Der Weg dorthin ist gerade.
   (int, int) get _grummelOrt {
     final x = (_grummelX ?? layout.width / 2).round();
-    return (x, fogTop.round() + 1 + (form?.hub(x) ?? 0));
+    final y = fogTop.round() + 1;
+    if (_nebenLicht == 0) return (x, y);
+    final abstand = max(
+      _abstandZumLicht(_lichtSeite),
+      _lichtSeite * (x - _lichtMitte),
+    );
+    final ziel = _lichtMitte + _lichtSeite * abstand;
+    return (
+      x + ((ziel - x) * _nebenLicht).round(),
+      y + (nebelVersatz(abstand) * _nebenLicht).round(),
+    );
   }
 
   /// Ist ein Stück von Grummel an der Kante im Bild? Bis zu 8 px ragt die
@@ -1339,9 +1404,31 @@ class FogComponent extends Component {
       g.px(sx, sy + 1, c);
     }
 
-    if (!session.versteck.wegVonDerKante) _zeichneGrummel(canvas, g, f);
     g.flush();
+    if (session.versteck.wegVonDerKante) return;
+    if (f == null) {
+      _zeichneGrummel(canvas, g, f);
+      g.flush();
+      return;
+    }
+    // Im Halt ist er schon im Stau gezeichnet. Hier fehlt, was unter der
+    // Haltelinie liegt, bei kleinem Radius ist da nur Nebel.
+    final (_, kante) = _grummelOrt;
+    if (_saumAb(kante) <= f.linie && items.isEmpty) return;
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTRB(x0 - 40, f.linie.toDouble(), x1 + 40, yEnd + 40),
+        doAntiAlias: false,
+      );
+    _zeichneGrummel(canvas, g, f);
+    g.flush();
+    canvas.restore();
   }
+
+  /// Ab dieser Zeile liegt der Nebel vor Grummel, dessen Mitte ohne Abtauchen
+  /// in Zeile [kante] ist.
+  int _saumAb(int kante) => kante + max<int>(2, spriteRadius(_faktor) - 6);
 
   /// Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
   void _zeichneGrummel(Canvas canvas, Px g, NebelForm? f) {
@@ -1352,7 +1439,6 @@ class FogComponent extends Component {
         ? kante + (6 * versteck.ms / VersteckStand.tauchMs).round()
         : kante;
     final rr = spriteRadius(_faktor);
-    final nebelHier = nebelPhasen[_phaseAn(gx, gy)];
     drawGrummelStufe(
       g,
       gx,
@@ -1362,7 +1448,7 @@ class FogComponent extends Component {
       t,
       sleeping: !session.started,
       begleiter: begleiter,
-      nebel: nebelHier.fuellung,
+      nebel: (x, y) => phaseAn(x, y).fuellung,
       items: items,
     );
     if (!session.started) {
@@ -1383,22 +1469,11 @@ class FogComponent extends Component {
         sparkle(g, sx, sy, k.isEven);
       }
     }
-    // Der Nebel vor Grummels Saum: er löst sich darin auf.
-    final sx = gx - rr - 6, sy = kante + max(2, rr - 6), sb = 2 * rr + 13;
-    if (f == null) {
-      g.rect(sx, sy, sb, 12, nebelHier.fuellung);
-    } else {
-      // In der Delle liegt die Kante tiefer als er. Dort schließt ihn die
-      // Kante selbst ab.
-      g.flush();
-      for (var x = sx; x < sx + sb; x++) {
-        if (f.kante(x) > sy - 3) {
-          _zeichneKante(canvas, x, x, sy + 12.0, form: f);
-        } else {
-          g.rect(x, sy, 1, 12, nebelHier.fuellung);
-        }
-      }
-    }
+    // Der Nebel vor Grummels Saum: er löst sich darin auf. Es ist derselbe
+    // Nebel wie daneben, über der Kante ist keiner.
+    g.flush();
+    final sx = gx - rr - 6, sy = _saumAb(kante);
+    _zeichneKante(canvas, sx, sx + 2 * rr + 12, sy + 12.0, form: f, ab: sy);
   }
 }
 

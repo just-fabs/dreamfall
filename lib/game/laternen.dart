@@ -190,8 +190,14 @@ final _goldRand = hex('#d99a2b');
 final _licht = hex('#fff6c2');
 
 /// Zeichnet die Lichtglocke vom Glas der Laterne an [ort] bis auf die
-/// Nebelkante [form] (Design-Spec 1.6). [stufe] 1: nur Rand und Fuß.
-void zeichneLichtglocke(Px g, Offset ort, NebelForm form, int stufe) {
+/// Nebelkante [form] (Design-Spec 1.6): nur ihre [flaeche] oder nur Rand und
+/// Fuß.
+void zeichneLichtglocke(
+  Px g,
+  Offset ort,
+  NebelForm form, {
+  required bool flaeche,
+}) {
   final lx = ort.dx.round(), oben = ort.dy.round() + 6;
   final links = form.mitte - nebelDelleBreite;
   final rechts = form.mitte + nebelDelleBreite;
@@ -207,10 +213,10 @@ void zeichneLichtglocke(Px g, Offset ort, NebelForm form, int stufe) {
       final fuss = kanten[x - links] - 2;
       if (y > fuss) continue;
       if (y >= fuss - 1) {
-        g.px(x, y, _licht);
+        if (!flaeche) g.px(x, y, _licht);
       } else if (x == l || x == r) {
-        g.px(x, y, y.isOdd ? _goldRand : _licht);
-      } else if (stufe > 1) {
+        if (!flaeche) g.px(x, y, y.isOdd ? _goldRand : _licht);
+      } else if (flaeche) {
         final b = bayer[y & 3][x & 3];
         if (b < 7) g.px(x, y, b < 3 ? _gold : _licht);
       }
@@ -218,16 +224,26 @@ void zeichneLichtglocke(Px g, Offset ort, NebelForm form, int stufe) {
   }
 }
 
-/// Lichtglocke der Laterne, die gerade den Nebel hält, und die Laterne noch
-/// einmal darüber (Ebene: über dem Nebel). [form] ist die Nebelkante.
+/// Lichtglocke der Laterne, die gerade den Nebel hält. [form] ist die
+/// Nebelkante.
+///
+/// Mit [flaeche] nur das Licht darin (Ebene: über dem Stau, unter Schäfchen,
+/// Begleiter und Figur). Sonst Rand und Fuß und die Laterne noch einmal
+/// darüber (Ebene: über dem Nebel).
 class LichtglockeComponent extends Component {
-  LichtglockeComponent(this.session, this.layout, this.welt, this.form)
-    : super(priority: 11);
+  LichtglockeComponent(
+    this.session,
+    this.layout,
+    this.welt,
+    this.form, {
+    this.flaeche = false,
+  }) : super(priority: flaeche ? 2 : 11);
 
   final LevelSession session;
   final WorldLayout layout;
   final DreamWorld welt;
   final NebelForm? Function() form;
+  final bool flaeche;
 
   // Steht die Kante, ändert sich die Glocke nicht mehr.
   ui.Image? _bild;
@@ -246,29 +262,31 @@ class LichtglockeComponent extends Component {
     for (final s in session.laternen) {
       if (!s.haeltNebel) continue;
       final a = LaternenAnsicht.von(s, ruhig: session.animationenAus);
+      if (a.glocke < (flaeche ? 2 : 1)) return;
       final f = form();
-      if (a.glocke == 0 || f == null) return;
+      if (f == null) return;
       final ort = laternenOrt(layout, s.laterne);
       final g = Px(canvas);
       if (f.steht) {
-        _zeichneStehend(canvas, ort, f, a.glocke);
+        _zeichneStehend(canvas, ort, f);
       } else {
-        zeichneLichtglocke(g, ort, f, a.glocke);
+        zeichneLichtglocke(g, ort, f, flaeche: flaeche);
       }
       g.flush();
+      if (flaeche) return;
       _zeichneLaterne(g, welt, a, ort);
       g.flush();
       return;
     }
   }
 
-  void _zeichneStehend(Canvas canvas, Offset ort, NebelForm f, int stufe) {
+  void _zeichneStehend(Canvas canvas, Offset ort, NebelForm f) {
     final x0 = f.mitte - nebelDelleBreite, y0 = ort.dy.round();
-    final von = (ort, f.mitte, f.linie, stufe);
+    final von = (ort, f.mitte, f.linie);
     if (_bildVon != von) {
       final rec = ui.PictureRecorder();
       final g = Px(Canvas(rec)..translate(-x0.toDouble(), -y0.toDouble()));
-      zeichneLichtglocke(g, ort, f, stufe);
+      zeichneLichtglocke(g, ort, f, flaeche: flaeche);
       g.flush();
       _bild?.dispose();
       _bild = rec.endRecording().toImageSync(

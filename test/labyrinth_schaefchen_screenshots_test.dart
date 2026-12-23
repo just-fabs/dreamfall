@@ -167,18 +167,20 @@ void main() {
       final schlaf = await z.bild();
       expect(z.schafSichtbar(schlaf, schaf), greaterThan(0.95));
       final mitte = schafOrt(z.g.layout, schaf);
-      final zz = SchafAnsicht.von(schaf, s.herde.schlafMs, ruhig: false).zzz!;
-      expect(zz.gross, isTrue);
-      expect(
-        schlaf.farbe(mitte.dx + zz.x, mitte.dy + zz.y),
-        hex('#ffffff'),
-        reason: 'Zzz',
-      );
-      expect(
-        schlaf.farbe(mitte.dx + zz.x, mitte.dy + zz.y - 1),
-        hex('#2b1c12'),
-        reason: 'Tinte-Rand',
-      );
+      final z2 = SchafAnsicht.von(schaf, s.herde.schlafMs, ruhig: false).zzz!;
+      expect([for (final zz in z2) zz.gross], [false, true]);
+      for (final zz in z2) {
+        expect(
+          schlaf.farbe(mitte.dx + zz.x, mitte.dy + zz.y),
+          hex('#ffffff'),
+          reason: 'Zzz',
+        );
+        expect(
+          schlaf.farbe(mitte.dx + zz.x, mitte.dy + zz.y - 1),
+          hex('#2b1c12'),
+          reason: 'Tinte-Rand',
+        );
+      }
       await schlaf.speichere(tester, 'la-b4-schlaeft-$tag', z.um(mitte));
 
       // Kette um die Ecke.

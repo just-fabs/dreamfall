@@ -59,7 +59,7 @@ void main() {
                 stufe,
                 t,
                 sleeping: schlaeft,
-                nebel: nebel,
+                nebel: nebel == null ? null : (_, _) => nebel,
               ),
             ),
           );
@@ -125,14 +125,56 @@ void main() {
       }
     });
 
+    test('Lach-Augen je Radius Pixel für Pixel nach der Design-Spec 1.7, '
+        'gleich in jeder Stufe', () async {
+      // Rechtes Auge ab Grummels Mitte, das linke ist gespiegelt.
+      const rechts = {
+        6: [(2, -2), (1, -1), (3, -1)],
+        7: [(2, -2), (3, -2), (1, -1), (4, -1)],
+        8: [(2, -3), (3, -3), (4, -3), (1, -2), (5, -2), (1, -1), (5, -1)],
+        9: [(3, -3), (4, -3), (5, -3), (2, -2), (6, -2), (2, -1), (6, -1)],
+      };
+      final umriss = hex('#2b2420');
+      for (final MapEntry(key: r, value: auge) in rechts.entries) {
+        for (var stufe = 0; stufe <= 7; stufe++) {
+          final d = await _bild(
+            (g) => drawGrummelStufe(
+              g,
+              _mitte,
+              _mitte,
+              r,
+              stufe,
+              0.5,
+              lachAugen: true,
+            ),
+          );
+          final soll = {
+            for (final (x, y) in auge) ...[(x, y), (-x, y)],
+          };
+          // Innen, ohne den Umriss des Körpers und was er trägt.
+          for (var y = -3; y <= 0; y++) {
+            for (var x = -r + 2; x <= r - 2; x++) {
+              final i = ((_mitte + y) * _breite + _mitte + x) * 4;
+              final f = Color.fromARGB(d[i + 3], d[i], d[i + 1], d[i + 2]);
+              expect(
+                f == umriss,
+                soll.contains((x, y)),
+                reason: 'Radius $r, Stufe $stufe, $x $y',
+              );
+            }
+          }
+        }
+      }
+    });
+
     test('Lach-Augen: Bögen statt Kulleraugen, kein Weiß', () async {
       final lacht = await grummel(lachAugen: true);
       final umriss = hex('#2b2420');
-      // Augenlinie Mitte − 2, Augen bei ± 5, halbe Breite 3.
-      for (final ex in [-5, 5]) {
+      // Augen bei ± 4, halbe Breite 2.
+      for (final ex in [-4, 4]) {
         expect(lacht(ex, -3), umriss);
-        expect(lacht(ex - 3, -1), umriss);
-        expect(lacht(ex + 3, -1), umriss);
+        expect(lacht(ex - 2, -1), umriss);
+        expect(lacht(ex + 2, -1), umriss);
       }
       for (var y = -r; y <= r; y++) {
         for (var x = -r; x <= r; x++) {

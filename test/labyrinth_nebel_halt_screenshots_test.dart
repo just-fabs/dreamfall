@@ -257,8 +257,14 @@ void main() {
     final fx = figur.position.x.round(), fy = figur.position.y.round();
     expect(fy + 5, z.linie);
 
-    // Links und rechts von ihr steht der Stau höher als ihre Mitte.
+    // Links und rechts von ihr steht der Stau höher als ihre Mitte. Dort kann
+    // auch Grummel sitzen, ebenfalls hinter ihr.
     final phasen = {
+      // Körper, Bauch, Schatten, Umriss, Wangen, Mund.
+      for (final f in [
+        '#6b7599', '#9aa4c4', '#4f5878', '#2b2420', '#ff9f9f', '#5b2a3a', //
+      ])
+        hex(f),
       for (final p in nebelPhasen) ...[p.kante, p.fuellung, p.wirbel],
     };
     var nebelDaneben = 0;

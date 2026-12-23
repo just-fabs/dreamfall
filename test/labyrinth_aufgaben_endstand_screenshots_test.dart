@@ -3,8 +3,9 @@ library;
 
 // Bildsatz am Endstand der Aufgaben im Labyrinth, mit denselben Szenen und
 // Ausschnitten wie die freigegebenen Bilder: ganzes Handy-Bild
-// (180 × 400 Welt-Pixel) und für Grummel 48 × 44 um sein Versteck. Ausgabe
-// nach `build/screenshots/la-b12-*.png`.
+// (180 × 400 Welt-Pixel) und für Grummel 48 × 44 um sein Versteck. Dazu
+// Grummel neben dem Licht, an der Nebelkante, beim Hüpfen und im Versteck.
+// Ausgabe nach `build/screenshots/la-f1-*.png`.
 
 import 'dart:math';
 
@@ -13,8 +14,11 @@ import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/core/schaefchen_stand.dart';
+import 'package:dreamfall/game/components.dart';
 import 'package:dreamfall/game/dreamfall_game.dart';
 import 'package:dreamfall/game/schaefchen.dart';
+import 'package:dreamfall/maze/maze.dart';
+import 'package:dreamfall/pixel/nebel_farben.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/schaf_sprite.dart';
 import 'package:dreamfall/pixel/sternchen_sprite.dart';
@@ -56,7 +60,7 @@ class _Szene {
   Future<void> speichere(SpielBild b, String name, Offset mitte, Size gross) =>
       b.speichere(
         tester,
-        'la-b12-$name',
+        'la-f1-$name',
         Rect.fromCenter(
           center: mitte,
           width: gross.width,
@@ -80,6 +84,56 @@ class _Szene {
       }
     }
     return da / alle;
+  }
+
+  FogComponent get nebel => g.world.children.whereType<FogComponent>().single;
+
+  /// Stellt den Farbzyklus so, dass bei [x] die Phase nach [phase] endet und
+  /// rechts davon noch [phase] ist.
+  void farbgrenze(double x, int phase) {
+    while (nebel.phaseAn(x.round(), 0) != nebelPhasen[phase + 1] ||
+        nebel.phaseAn(x.round() + 20, 0) != nebelPhasen[phase]) {
+      nebel.zyklusT += 0.1;
+      expect(nebel.zyklusT, lessThan(200), reason: 'keine Farbgrenze');
+    }
+  }
+
+  /// Körper von Grummel links und rechts von [x] auf Höhe der Kante.
+  (int, int) grummelNeben(SpielBild b, double x, double linie) => (
+    zaehle(b, Offset(x - 40, linie - 10), const Size(80, 30), {grummelKoerper}),
+    zaehle(b, Offset(x + 40, linie - 10), const Size(80, 30), {grummelKoerper}),
+  );
+
+  /// Grummel sitzt im Versteck, die Figur steht drei Felder davor.
+  Future<List<Cell>> amVersteck() async {
+    final v = s.plan.versteck!;
+    final weg = s.plan.maze.shortestPath(v, s.plan.maze.torOben!);
+    loeseRaetsel1(s);
+    while (!s.torOffen) {
+      s.update(0.016);
+    }
+    s
+      ..started = true
+      ..versteck.beginne(abtauchen: false);
+    nebelAuf(s, v.y - 5.0);
+    stelle(s, weg[3]);
+    await setzen();
+    await frames(60);
+    expect(s.versteck.lugt, isTrue);
+    return weg;
+  }
+
+  /// Läuft hin und wartet bis [ms] nach dem Finden.
+  Future<void> finde(List<Cell> weg, double ms) async {
+    while (!s.versteck.gefunden) {
+      if (!s.mover.isMoving) {
+        s.steer(richtung(s.mover.cell, weg[weg.indexOf(s.mover.cell) - 1]));
+      }
+      await frames(1, 10);
+    }
+    while (s.versteck.fundMs < ms) {
+      await frames(1, 10);
+    }
   }
 
   int zaehle(SpielBild b, Offset mitte, Size gross, Set<Color> farben) {
@@ -109,6 +163,44 @@ Future<_Szene> _starte(
   throw StateError('kein Seed für Level $level');
 }
 
+/// Ein Versteck mit freiem Weg davor, wie im freigegebenen Bild.
+bool _freiesVersteck(DreamfallGame g) {
+  final p = g.session.plan;
+  if (p.versteck == null || seiteVon(p) == Seite.beide) return false;
+  final weg = p.maze.shortestPath(p.versteck!, p.maze.torOben!);
+  return weg.length >= 5 && !weg.take(5).any(p.crystals.contains);
+}
+
+/// Level 2, die Laterne in der mittleren Spalte hält den Nebel seit [ms]. Die
+/// Figur ist zwei Reihen weiter oben in [spalte]. Ein Rätsel ist gelöst.
+Future<(_Szene, Offset)> _halt(
+  WidgetTester tester, {
+  required int spalte,
+  double ms = 700,
+}) async {
+  final z = await _starte(tester, 2, (g) {
+    final p = g.session.plan, l = p.laternen.single;
+    return p.maze.width == 3 &&
+        l.kreuzung.x == 1 &&
+        l.kreuzung.y <= 6 &&
+        // Die Laterne steht rechts von der Kreuzung.
+        l.wandkachel.$2 * 16 + 40 >
+            g.layout.cellCenter(l.kreuzung.x + 0.0, 0).dx;
+  });
+  final s = z.s, l = s.laternen.single, k = l.laterne.kreuzung;
+  s.started = true;
+  loeseRaetsel1(s);
+  zuendeAn(s, l);
+  stelle(s, Cell(spalte, k.y + 2));
+  await z.setzen();
+  nebelAuf(s, k.y - 0.7);
+  while (!l.haeltNebel || l.haltMs < ms) {
+    await z.frames(1);
+  }
+  expect(l.zustand, LaternenZustand.haelt);
+  return (z, z.ort(k.x, k.y) + const Offset(0, 24));
+}
+
 void main() {
   setUpAll(ladeSchrift);
   setUp(() => Sfx.out = SilentAudio());
@@ -132,7 +224,8 @@ void main() {
     s.started = true;
     nebelAuf(s, s.mover.y - 1.4);
     await z.setzen();
-    while (s.herde.schlafMs % 2000 < 1200 || s.herde.schlafMs % 1600 > 800) {
+    // Beide Z in der Ruhelage, eingeatmet.
+    while (s.herde.schlafMs % 2400 > 380 || s.herde.schlafMs % 1600 > 780) {
       await z.frames(1);
     }
     expect(schaf.zustand, SchafZustand.schlaeft);
@@ -222,89 +315,145 @@ void main() {
   });
 
   testWidgets('Laterne hält den Nebel, Level 2', (tester) async {
+    for (final (name, spalte) in [
+      // Wie im freigegebenen Bild: Grummel sitzt rechts vom Licht.
+      ('laterne-haelt', 2),
+      ('grummel-links-vom-licht', 0),
+    ]) {
+      final (z, linie) = await _halt(tester, spalte: spalte);
+      z.farbgrenze(linie.dx + 10, nebelMint);
+      await z.frames(1);
+      final b = await z.bild();
+      expect(
+        z.zaehle(b, linie - const Offset(0, 10), const Size(22, 10), {
+          hex('#ffd25e'),
+        }),
+        greaterThan(25),
+        reason: 'Lichtglocke',
+      );
+      final (links, rechts) = z.grummelNeben(b, linie.dx, linie.dy);
+      expect(spalte == 2 ? links : rechts, 0);
+      expect(spalte == 2 ? rechts : links, greaterThan(40));
+      // Lage wie im freigegebenen Bild: Haltelinie in der Mitte.
+      await z.speichere(b, name, linie, const Size(120, 254));
+      await z.speichere(b, '$name-nah', linie, const Size(128, 80));
+    }
+  });
+
+  testWidgets('Kette mit zwei Schäfchen unter der Lichtglocke, Level 7', (
+    tester,
+  ) async {
     final z = await _starte(
       tester,
-      2,
-      (g) => g.session.plan.laternen.single.kreuzung.y <= 6,
+      7,
+      (g) =>
+          freieSchafe(g.session.plan, 2) &&
+          senkrechterGang(g.session.plan, anLaterne: true) != null,
     );
-    final s = z.s, l = s.laternen.single;
-    s.started = true;
-    zuendeAn(s, l);
-    final k = l.laterne.kreuzung;
-    stelle(s, s.plan.maze.exit);
-    // Zwei Reihen über der Kreuzung, in einer Spalte neben ihr.
-    final figur = [
-      for (var x = 0; x < s.plan.maze.width; x++)
-        if (x != k.x) x,
-    ].first;
-    s.mover.cell = s.plan.route.firstWhere(
-      (c) => c.y == k.y + 2 && c.x == figur,
-      orElse: () => s.plan.route.firstWhere((c) => c.y == k.y + 2),
-    );
+    final s = z.s;
+    s.onPuzzleReached = null;
+    haengeSenkrecht(s, senkrechterGang(s.plan, anLaterne: true)!);
     await z.setzen();
-    nebelAuf(s, k.y - 0.7);
+    final l = s.laternen.firstWhere((l) => l.laterne.kreuzung == s.mover.cell);
+    nebelAuf(s, s.mover.y - 0.7);
     while (!l.haeltNebel || l.haltMs < 700) {
       await z.frames(1);
     }
-    expect(l.zustand, LaternenZustand.haelt);
-    final b = await z.bild();
-    final linie = z.ort(k.x, k.y) + const Offset(0, 24);
-    expect(
-      z.zaehle(b, linie - const Offset(0, 10), const Size(22, 10), {
-        hex('#ffd25e'),
-      }),
-      greaterThan(25),
-      reason: 'Lichtglocke',
+    expect(s.herde.kette, hasLength(2));
+    await z.speichere(
+      await z.bild(),
+      'kette-unter-der-glocke',
+      z.ort(s.mover.x, s.mover.y),
+      const Size(128, 112),
     );
-    // Lage wie im freigegebenen Bild: Haltelinie in der Mitte.
-    await z.speichere(b, 'laterne-haelt', linie, const Size(120, 254));
   });
 
-  testWidgets('Grummel lugt und wird gefunden, Level 4', (tester) async {
-    final z = await _starte(tester, 4, (g) {
-      final p = g.session.plan;
-      if (p.versteck == null || seiteVon(p) == Seite.beide) return false;
-      final weg = p.maze.shortestPath(p.versteck!, p.maze.torOben!);
-      return weg.length >= 5 && !weg.take(5).any(p.crystals.contains);
+  for (final (level, welt) in [
+    (3, 'wiese'),
+    (5, 'spielzimmer'),
+    (9, 'unterwasser'),
+    (13, 'suesswald'),
+  ]) {
+    testWidgets('Grummel an der Nebelkante: $welt', (tester) async {
+      final z = await _starte(tester, level, (g) => true);
+      final s = z.s, m = s.plan.maze;
+      s.started = true;
+      stelle(s, Cell(m.width ~/ 2, 5));
+      nebelAuf(s, 3.2);
+      await z.setzen();
+      final px = z.ort(s.mover.x, 0).dx;
+      final x = px + (px < z.g.layout.width / 2 ? 30 : -30);
+      z.farbgrenze(x - 10, nebelGelb);
+      await z.frames(1);
+      final kante = Offset(x, z.nebel.fogTop);
+      final b = await z.bild();
+      expect(
+        z.zaehle(b, kante, const Size(40, 40), {grummelKoerper}),
+        greaterThan(40),
+      );
+      await z.speichere(b, 'kante-$welt', kante, const Size(96, 72));
     });
-    final s = z.s, v = s.plan.versteck!;
-    final weg = s.plan.maze.shortestPath(v, s.plan.maze.torOben!);
-    loeseRaetsel1(s);
-    while (!s.torOffen) {
-      s.update(0.016);
-    }
-    s
-      ..started = true
-      ..versteck.beginne(abtauchen: false);
-    nebelAuf(s, v.y - 5.0);
-    stelle(s, weg[3]);
-    await z.setzen();
-    await z.frames(60);
-    expect(s.versteck.lugt, isTrue);
-    const gross = Size(48, 44);
-    final mund = {hex('#5b2a3a')};
-    var b = await z.bild();
-    expect(
-      z.zaehle(b, z.ort(v.x, v.y), gross, {grummelKoerper}),
-      greaterThan(20),
-    );
-    expect(z.zaehle(b, z.ort(v.x, v.y), gross, mund), greaterThan(3));
-    await z.speichere(b, 'grummel-lugt', z.ort(v.x, v.y), gross);
+  }
 
-    while (!s.versteck.gefunden) {
-      if (!s.mover.isMoving) {
-        s.steer(richtung(s.mover.cell, weg[weg.indexOf(s.mover.cell) - 1]));
-      }
-      await z.frames(1, 10);
-    }
-    while (s.versteck.fundMs < 425) {
-      await z.frames(1, 10);
-    }
-    b = await z.bild();
-    expect(
-      z.zaehle(b, z.ort(v.x, v.y), gross, {grummelKoerper}),
-      greaterThan(40),
+  for (final (level, name) in [
+    (4, 'grummel-lugt'),
+    (5, 'versteck-stufe2'),
+    (9, 'versteck-stufe4'),
+    (11, 'versteck-stufe5'),
+  ]) {
+    testWidgets('Grummel lugt aus dem Versteck, Level $level', (tester) async {
+      final z = await _starte(tester, level, _freiesVersteck);
+      await z.amVersteck();
+      final v = z.s.plan.versteck!, b = await z.bild();
+      const gross = Size(48, 44);
+      final ort = z.ort(v.x, v.y);
+      expect(z.zaehle(b, ort, gross, {grummelKoerper}), greaterThan(20));
+      expect(z.zaehle(b, ort, gross, {hex('#5b2a3a')}), greaterThan(3));
+      await z.speichere(b, name, ort, gross);
+    });
+  }
+
+  for (final (level, name) in [
+    (4, 'grummel-gefunden'),
+    (7, 'huepfer-level7'),
+    (9, 'huepfer-level9'),
+    (11, 'huepfer-level11'),
+    (15, 'huepfer-level15'),
+  ]) {
+    testWidgets('Grummel hüpft beim Finden, Level $level', (tester) async {
+      final z = await _starte(tester, level, _freiesVersteck);
+      await z.finde(await z.amVersteck(), 425);
+      final v = z.s.plan.versteck!, b = await z.bild();
+      const gross = Size(48, 44);
+      final ort = z.ort(v.x, v.y);
+      expect(z.zaehle(b, ort, gross, {grummelKoerper}), greaterThan(20));
+      await z.speichere(b, name, ort, gross);
+      if (level == 4) await z.speichere(b, 'huepfer-level4', ort, gross);
+    });
+  }
+
+  testWidgets('Zähler direkt nach der Abgabe, Level 7', (tester) async {
+    final z = await _starte(
+      tester,
+      7,
+      (g) => freieSchafe(g.session.plan, 2) && !g.layout.bettRechts,
     );
-    await z.speichere(b, 'grummel-gefunden', z.ort(v.x, v.y), gross);
+    final s = z.s;
+    kommVorsTor(s);
+    nebelAuf(s, s.plan.torUnten.y - 2.6);
+    await z.setzen();
+    insTor(s);
+    while (s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 1450) {
+      await z.frames(1, 10);
+    }
+    expect(s.schaefchenAbgegeben, 2);
+    await z.frames(3);
+    final sicht = z.g.camera.visibleWorldRect;
+    await z.speichere(
+      await z.bild(),
+      'zaehler-nach-abgabe',
+      sicht.topCenter + const Offset(0, 24),
+      Size(sicht.width, 48),
+    );
   });
 }

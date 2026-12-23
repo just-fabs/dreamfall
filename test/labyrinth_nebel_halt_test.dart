@@ -48,7 +48,7 @@ class _Bild {
   }
 }
 
-/// Eine Laterne, ihr Nebel und die drei Zeichner dazu.
+/// Eine Laterne, ihr Nebel und die vier Zeichner dazu.
 class _Buehne {
   _Buehne({bool ruhig = false, int level = 2})
     : s = LevelSession(planMitLaternen(level, 1))
@@ -65,12 +65,15 @@ class _Buehne {
       () => Rect.fromLTWH(mitte.dx - 82, mitte.dy - 90, 164, 180),
     );
     stau = NebelStauComponent(fog);
-    glocke = LichtglockeComponent(
+    LichtglockeComponent licht({bool flaeche = false}) => LichtglockeComponent(
       s,
       layout,
       DreamWorld.wolkenwiese,
       () => fog.form,
+      flaeche: flaeche,
     );
+    flaeche = licht(flaeche: true);
+    glocke = licht();
   }
 
   final LevelSession s;
@@ -79,7 +82,7 @@ class _Buehne {
   late final Offset mitte;
   late final FogComponent fog;
   late final NebelStauComponent stau;
-  late final LichtglockeComponent glocke;
+  late final LichtglockeComponent flaeche, glocke;
 
   int get cx => mitte.dx.round();
 
@@ -116,6 +119,7 @@ class _Buehne {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec)..translate(-x0.toDouble(), -y0.toDouble());
     if (mitStau) stau.render(c);
+    if (mitGlocke) flaeche.render(c);
     if (mitNebel) fog.render(c);
     if (mitGlocke) glocke.render(c);
     final img = await rec.endRecording().toImage(_breite, _hoehe);
@@ -400,6 +404,7 @@ void main() {
           b.fog.update(0.016);
           final c = Canvas(ui.PictureRecorder());
           b.stau.render(c);
+          b.flaeche.render(c);
           b.fog.render(c);
           b.glocke.render(c);
         }
@@ -459,7 +464,8 @@ void main() {
   }
 
   test(
-    'Sitzt Grummel über der Delle, bleibt ihre Kante vor ihm geschlossen',
+    'Die Kante der Delle bleibt geschlossen, auch wenn das Kind so steht, '
+    'dass Grummel sonst davor säße',
     () async {
       final b = _Buehne()..bisHalt();
       // Grummel 30 px neben dem Kind, das in der Spalte der Kreuzung steht.
@@ -488,6 +494,7 @@ void main() {
         b.schritt();
         final c = Canvas(ui.PictureRecorder());
         b.stau.render(c);
+        b.flaeche.render(c);
         b.fog.render(c);
         b.glocke.render(c);
       }
@@ -516,6 +523,7 @@ void main() {
         final c = Canvas(ui.PictureRecorder());
         uhr.start();
         b.stau.render(c);
+        b.flaeche.render(c);
         b.fog.render(c);
         b.glocke.render(c);
         uhr.stop();

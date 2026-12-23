@@ -63,9 +63,6 @@ class NebelForm {
   /// Steht die Kante still in ihrer ganzen Form?
   bool get steht => anteil >= 1;
 
-  /// So weit ist die Kante in Spalte [x] durch das Licht verschoben.
-  int hub(int x) => (nebelVersatz(x - mitte) * anteil).round();
-
   /// Oberste Nebelzeile in Spalte [x]. Der Umriss liegt 1 px darüber.
   int kante(int x) {
     final ziel = nebelVersatz(x - mitte);
