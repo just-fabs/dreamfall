@@ -25,7 +25,8 @@ class Ding {
   final Cell zelle;
 
   /// Nur vor Rätsel 2 zu holen: das Versteck (11.4) und alles hinter der Tür,
-  /// denn mit offener Tür endet das Level dort.
+  /// denn mit offener Tür endet das Level dort. Im unteren Raum heißt es: vor
+  /// Rätsel 1, siehe [dingeSicher].
   final bool vorKristall2;
 
   /// Nicht zu holen ist, was hinter der Tür und hinter Kristall 2 liegt.
@@ -57,6 +58,21 @@ Ding _laterne(LevelPlan plan, Cell kreuzung) {
     erreichbar: !hinterTuer || !weg.contains(plan.crystals.last),
   );
 }
+
+/// Dieselben Dinge für den sicheren Weg: Schäfchen im unteren Raum holt der
+/// Bot vor Rätsel 1, solange der Nebel noch tief steht. Liegt eines vom Start
+/// aus hinter Kristall 1, geht das nicht, es behält die normale Reihenfolge.
+List<Ding> dingeSicher(LevelPlan plan) => [
+  for (final d in dingeImPlan(plan))
+    if (d.art == DingArt.schaefchen &&
+        plan.imUnterenRaum(d.zelle) &&
+        !plan.maze
+            .shortestPath(plan.maze.start, d.zelle)
+            .contains(plan.crystals.first))
+      Ding(d.art, d.platz, vorKristall2: true)
+    else
+      d,
+];
 
 /// Nur was es schon vor den Aufgaben im Labyrinth gab.
 List<Ding> nurSternchen(LevelPlan plan) => [

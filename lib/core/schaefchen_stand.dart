@@ -40,7 +40,8 @@ class SchafStand {
   static const aufwachenMs = 350.0;
   static const einreihenMs = 300.0;
 
-  /// Spielzeit seit dem Aufwachen in ms, `null` solange es schläft.
+  /// Zeit seit dem Aufwachen in ms, `null` solange es schläft. Sie läuft auch
+  /// im Rätsel weiter, siehe [Schafherde.wachUhrWeiter].
   double? get wachMs => _wachMs;
   double? _wachMs;
 
@@ -259,13 +260,19 @@ class Schafherde {
   /// wache Schäfchen stehen sofort in der Kette.
   void uhrenWeiter(double ms, {required bool ruhig}) {
     _schlafMs += ms;
-    for (final s in laufende) {
-      s._wachMs = s._wachMs! + ms;
-      if (ruhig) _fertig(s);
-    }
+    wachUhrWeiter(ms, ruhig: ruhig);
     if (!ruhig) return;
     for (final s in staende) {
       if (s._abgabe != null) s._ohneSprung = true;
+    }
+  }
+
+  /// Nur Aufwachen und Einreihen gehen um [ms] weiter. Im Rätsel läuft das mit
+  /// der Nebel-Uhr, sonst bliebe ein eben gewecktes Schäfchen im Nebel stehen.
+  void wachUhrWeiter(double ms, {required bool ruhig}) {
+    for (final s in laufende) {
+      s._wachMs = s._wachMs! + ms;
+      if (ruhig) _fertig(s);
     }
   }
 

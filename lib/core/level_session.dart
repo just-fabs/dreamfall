@@ -573,7 +573,10 @@ class LevelSession {
     if (platz != null && !versteck.gefunden && unterNebel(platz)) {
       versteck.beende();
     }
-    // Vor dem Nebel weichen sie auch im Rätsel, alle anderen Uhren stehen da.
+    // Im Rätsel wachen Schäfchen fertig auf, reihen sich ein und weichen dem
+    // Nebel, alle anderen Uhren stehen da. Im Bild, in dem es aufgeht, lief
+    // die Zeit oben schon.
+    if (imRaetsel) herde.wachUhrWeiter(dt * 1000, ruhig: animationenAus);
     herde.aufstellen(
       dt * 1000,
       warten: activePuzzle != null,

@@ -73,6 +73,56 @@ double _frei(LevelSession s, SchafStand k) => (k.ort.y - s.fog.edge) * 32;
 /// Nebelkante [px] unter der Figurmitte.
 void _nebelUnter(LevelSession s, double px) => nebelAuf(s, s.mover.y - px / 32);
 
+/// Ein Schäfchen ist eben aufgewacht, da geht das Rätsel an einem Kristall
+/// nebenan auf. `null`, wenn der Plan diese Lage nicht hergibt. [jeBild] läuft
+/// nach jedem Bild ab dem Loslaufen.
+LevelSession? _aufgewachtAmKristall(
+  LevelPlan plan, {
+  double dt = 0.016,
+  void Function(LevelSession s)? jeBild,
+}) {
+  final m = plan.maze;
+  for (final c in plan.schaefchen) {
+    final n = gang(m, c).nachbar;
+    for (final k in plan.crystals) {
+      final weg = m.shortestPath(n, k);
+      if (weg.length > 3) continue;
+      final s = LevelSession(plan);
+      if (!plan.imUnterenRaum(c)) loeseRaetsel1(s);
+      stelle(s, n);
+      s.steer(richtung(n, c));
+      // Kurz hinein, sofort umdrehen und weiter zum Kristall.
+      for (var i = 0; i < 100 && s.activePuzzle == null; i++) {
+        s.fog.elapsed = 0;
+        if (s.herde.kette.isNotEmpty) {
+          final i = weg.indexOf(s.mover.cell);
+          if (s.mover.moving == richtung(n, c)) {
+            s.steer(richtung(c, n));
+          } else if (i >= 0 && i + 1 < weg.length) {
+            s.steer(richtung(weg[i], weg[i + 1]));
+          }
+        }
+        s.update(dt);
+        jeBild?.call(s);
+      }
+      if (s.activePuzzle == k &&
+          s.herde.kette.isNotEmpty &&
+          s.herde.kette.single.wachMs! < 650) {
+        return s;
+      }
+    }
+  }
+  return null;
+}
+
+/// Level und Seeds, in denen das Schäfchen in dieser Lage früher im Nebel
+/// stehen blieb.
+const _aufwachSeeds = [
+  (4, [3, 8, 139]),
+  (7, [7, 30, 169]),
+  (10, [28, 59, 193]),
+];
+
 void main() {
   test('Spur: größter Abstand, der noch hoch genug liegt', () {
     // Hinunter, zur Seite, hinauf.
@@ -372,6 +422,103 @@ void main() {
       ..update(0.1)
       ..update(0.1);
     expect(_frei(s, s.herde.kette[1]), closeTo(4, 1e-6));
+  });
+
+  for (final ms in [16, 100]) {
+    test('LA-78: Geht das Rätsel auf, während es aufwacht, reiht es sich noch '
+        'ein und weicht dem Nebel, bei $ms ms je Bild', () {
+      for (final (level, seeds) in _aufwachSeeds) {
+        for (final seed in seeds) {
+          // 0,3 Reihen Luft, und so knapp, dass es gleich ausweichen muss.
+          for (final luft in [0.3, 0.1]) {
+            final s = _aufgewachtAmKristall(
+              LevelPlan.generate(level: level, seed: seed),
+            )!;
+            final wo = 'Level $level, Seed $seed, Luft $luft';
+            final k = s.herde.kette.single;
+            nebelAuf(s, min(k.ort.y, s.mover.y) - luft);
+            // Fertig nach 650 ms, aufgerückt nach weiteren 300 ms, je 1 Bild
+            // Spielraum.
+            final frist = 650 + ms + 300 + ms;
+            var seitWecken = k.wachMs!;
+            final gangMs = k.gangMs, schlaf = s.herde.schlafMs;
+            for (var i = 0; i < 20000; i++) {
+              s.update(ms / 1000);
+              if (s.status != LevelStatus.playing) break;
+              seitWecken += ms;
+              expect((k.laeuft, k.gangMs), (false, gangMs), reason: wo);
+              expect(s.herde.schlafMs, schlaf, reason: wo);
+              if (seitWecken < frist) continue;
+              // Der kleinste Abstand zur Figur sind 4 px.
+              final vorn = s.herde.verlauf.hinter(Schafherde.figurLuecke)!;
+              if ((vorn.y - s.fog.edge) * 32 <= 4 - 1e-6) continue;
+              final frei = _frei(s, k);
+              expect(
+                frei,
+                greaterThan(4 - 1e-6),
+                reason: '$wo, $seitWecken ms nach dem Wecken: $frei px',
+              );
+            }
+            expect(s.status, LevelStatus.caught, reason: wo);
+            expect(k.zustand, SchafZustand.folgt, reason: wo);
+          }
+        }
+      }
+    });
+  }
+
+  for (final ms in [16, 50]) {
+    test('Die Wach-Uhr zählt jedes Bild genau einmal, auch das, in dem das '
+        'Rätsel aufgeht, bei $ms ms je Bild', () {
+      var geprueft = 0;
+      for (final (level, seeds) in _aufwachSeeds) {
+        for (final seed in seeds) {
+          double? vorher;
+          void pruefe(LevelSession s) {
+            final jetzt = s.herde.staende
+                .firstWhere(
+                  (k) => k.wachMs != null,
+                  orElse: () => s.herde.staende.first,
+                )
+                .wachMs;
+            final alt = vorher;
+            vorher = jetzt;
+            if (jetzt == null) return;
+            // Im Bild des Weckens steht sie auf 0.
+            expect(jetzt, closeTo(alt == null ? 0 : alt + ms, 1e-6));
+          }
+
+          final s = _aufgewachtAmKristall(
+            LevelPlan.generate(level: level, seed: seed),
+            dt: ms / 1000,
+            jeBild: pruefe,
+          );
+          if (s == null) continue;
+          for (var i = 0; i < 20; i++) {
+            s.update(ms / 1000);
+            pruefe(s);
+          }
+          geprueft++;
+        }
+      }
+      expect(geprueft, greaterThan(3));
+    });
+  }
+
+  test('Pause im Rätsel hält auch das Aufwachen an, danach geht es weiter', () {
+    final s = _aufgewachtAmKristall(LevelPlan.generate(level: 7, seed: 169))!;
+    final k = s.herde.kette.single;
+    s.update(0.016);
+    final (wach, ort) = (k.wachMs!, k.ort);
+    expect(wach, lessThan(650));
+    s.paused = true;
+    for (var i = 0; i < 100; i++) {
+      s.update(0.016);
+    }
+    expect((k.wachMs, k.ort), (wach, ort));
+    s.paused = false;
+    s.update(0.016);
+    expect(k.wachMs, closeTo(wach + 16, 1e-6));
   });
 
   test('LA-34: An einer Laterne zählt für die Schäfchen die Haltelinie, nicht '

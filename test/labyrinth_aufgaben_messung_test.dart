@@ -1,5 +1,6 @@
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/level_plan.dart';
+import 'package:dreamfall/core/level_session.dart' show LevelStatus;
 import 'package:dreamfall/core/level_wahl.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,9 +17,16 @@ import 'helpers/spiel_bot.dart';
 /// `flutter test --dart-define=MESSUNG=true test/labyrinth_aufgaben_messung_test.dart`.
 /// Ohne den Schalter laufen nur 5 Seeds je Level, damit der normale Testlauf
 /// kurz bleibt; Mittelwerte sind dann nicht aussagekräftig.
+///
+/// K5: Der Bot läuft den kürzesten Weg. Wird er mit „alles“ in „Kuscheltier“
+/// eingeholt, spielt er denselben Plan noch einmal auf dem sicheren Weg
+/// ([dingeSicher]) und muss dann gewinnen.
 
 const _voll = bool.fromEnvironment('MESSUNG');
 const _seedsJeLevel = _voll ? 100 : 5;
+
+/// So oft darf der Bot auf dem kürzesten Weg höchstens eingeholt werden.
+const _k5Hoechstens = _voll ? 1 : 0;
 
 final _plaene = <int, List<LevelPlan>>{
   for (var level = 1; level <= 16; level++)
@@ -48,23 +56,75 @@ void _tabelle(String titel, List<String> spalten, List<List<Object>> zeilen) {
 }
 
 void main() {
+  test('K5: Der sichere Weg geht in jedem Plan auf und holt die Schäfchen '
+      'unten vor Rätsel 1', () {
+    var vorRaetsel = 0, dahinter = 0;
+    for (final p in _plaene.values.expand((l) => l)) {
+      final wo = 'Level ${p.level}, Seed ${p.seed}';
+      final dinge = dingeSicher(p);
+      final weg = wegMitAllem(p, dinge);
+      for (final d in dinge.where((d) => d.erreichbar)) {
+        expect(weg, contains(d.zelle), reason: wo);
+      }
+      final kristall = weg.indexOf(p.crystals.first);
+      for (final c in p.schaefchen.where(p.imUnterenRaum)) {
+        final hinterKristall = p.maze
+            .shortestPath(p.maze.start, c)
+            .contains(p.crystals.first);
+        expect(weg.indexOf(c) > kristall, hinterKristall, reason: wo);
+        hinterKristall ? dahinter++ : vorRaetsel++;
+      }
+    }
+    expect(vorRaetsel, greaterThan(0));
+    expect(dahinter, greaterThan(0));
+  });
+
+  test('K5: Level 3, Seed 712723: auf dem kürzesten Weg eingeholt, auf dem '
+      'sicheren gewonnen', () {
+    final p = LevelPlan.generate(level: 3, seed: 712723);
+    expect(spiele(p, dinge: dingeImPlan(p)).eingeholt, isTrue);
+    final sicher = spiele(p, dinge: dingeSicher(p));
+    expect(sicher.status, LevelStatus.won);
+    expect(sicher.schaefchen, p.schaefchen.length);
+    expect(sicher.kleinsterAbstand, greaterThan(0.5));
+  });
+
   test('Kennzahlen K1, K2, K3, K5 mit dem Spiel-Bot (11.10)', () {
     final kennzahlen = <List<Object>>[];
     final nebel = <List<Object>>[];
     final summe = List.filled(5, 0);
     var hinterTuer = 0, unerreichbar = 0;
+    final faelle = <String>[];
     for (final MapEntry(key: level, value: plaene) in _plaene.entries) {
       final kurz = [for (final p in plaene) spiele(p)];
       final sterne = [
         for (final p in plaene) spiele(p, dinge: nurSternchen(p)),
       ];
       final alles = [for (final p in plaene) spiele(p, dinge: dingeImPlan(p))];
+      // K5 auf dem kürzesten Weg. In die Mittelwerte geht für diese Seeds der
+      // sichere Durchgang ein.
+      var k5Kuscheltier = 0;
+      for (final (i, p) in plaene.indexed) {
+        final kuerzester = alles[i];
+        if (!kuerzester.eingeholt) continue;
+        k5Kuscheltier++;
+        final sicher = alles[i] = spiele(p, dinge: dingeSicher(p));
+        faelle.add(
+          'Level $level, Seed ${p.seed}: kürzester Weg eingeholt (kleinster '
+          'Abstand ${_f(kuerzester.kleinsterAbstand, 2)} Reihen), sicherer Weg '
+          '${sicher.status == LevelStatus.won ? 'gewonnen' : 'NICHT gewonnen'} '
+          '(${_f(sicher.kleinsterAbstand, 2)} Reihen)',
+        );
+        // ignore: avoid_print
+        print(faelle.last);
+      }
       for (final (i, p) in plaene.indexed) {
         final wo = 'Level $level, Seed ${p.seed}';
-        // K5: In „Kuscheltier“ wird der Bot nie eingeholt.
+        // K5: In „Kuscheltier“ wird der Bot nie eingeholt, mit allen Dingen
+        // spätestens auf dem sicheren Weg nicht.
         expect(kurz[i].eingeholt, isFalse, reason: wo);
         expect(sterne[i].eingeholt, isFalse, reason: wo);
-        expect(alles[i].eingeholt, isFalse, reason: wo);
+        expect(alles[i].status, LevelStatus.won, reason: wo);
         // „Nimmt alles mit“ stimmt wörtlich.
         expect(sterne[i].sternchen, p.sternchen.length, reason: wo);
         expect(alles[i].sternchen, p.sternchen.length, reason: wo);
@@ -105,7 +165,7 @@ void main() {
         _f(wische(kurz)),
         _f(wische(alles)),
         plus(wische(alles), wische(kurz)),
-        alles.where((e) => e.eingeholt).length,
+        k5Kuscheltier,
         _f(_min(alles.map((e) => e.kleinsterAbstand)), 2),
       ]);
 
@@ -126,7 +186,7 @@ void main() {
       final k5 = [
         eingeholt(Gruselstufe.abenteuer, nurSternchen),
         eingeholt(Gruselstufe.spooky, nurSternchen),
-        alles.where((e) => e.eingeholt).length,
+        k5Kuscheltier,
         eingeholt(Gruselstufe.abenteuer, dingeImPlan),
         eingeholt(Gruselstufe.spooky, dingeImPlan),
       ];
@@ -165,12 +225,17 @@ void main() {
     ], nebel);
     // ignore: avoid_print
     print(
-      'K5 von ${16 * _seedsJeLevel}: Kuscheltier ${summe[2]}, '
+      'K5 von ${16 * _seedsJeLevel}, kürzester Weg: Kuscheltier ${summe[2]}, '
       'Abenteuer ${summe[3]}, spooky ${summe[4]} '
       '(nur Sternchen: Abenteuer ${summe[0]}, spooky ${summe[1]})\n'
       'Level mit einer Laterne hinter der Tür: $hinterTuer, davon nie zu '
-      'erreichen (auch hinter Kristall 2): $unerreichbar',
+      'erreichen (auch hinter Kristall 2): $unerreichbar\n'
+      'Kuscheltier, auf dem kürzesten Weg eingeholt: '
+      '${faelle.isEmpty ? 'kein Fall' : faelle.join('; ')}\n'
+      'Für diese Seeds zählt in Mittelwerten und kleinstem Abstand der '
+      'sichere Durchgang, die Spalten K5 zählen den kürzesten Weg.',
     );
+    expect(summe[2], lessThanOrEqualTo(_k5Hoechstens), reason: '$faelle');
   }, timeout: const Timeout(Duration(minutes: 60)));
 
   test('LA-61, K4: Höchstgewinn höchstens 15 % des Zeitlimits', () {
