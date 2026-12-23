@@ -228,13 +228,13 @@ mg_wasPasstNicht_s2	Eins ist anders: / Art, Richtung, Zahl / oder Größe. Welch
 mg_wasPasstNicht_kurz	Was passt nicht?		
 schatten_aha	Siehst du? Es war / nur ein Schatten!		
 level_laterne	Die Laterne brennt! / Hier bleibt der / Nebel kurz stehen.		
-level_schaf_tor	Ein Schäfchen! / Es läuft dir nach. / Nimm es mit durchs / Tor!		
-level_schaf_tuer	Ein Schäfchen! / Es läuft dir nach. / Nimm es mit durch / die Tür!		
-level_schaf_bett	Schlaf gut, / Schäfchen! Das gibt / Licht gegen den / Nebel.		
+level_schaf_tor	Ein Schäfchen! / Es läuft dir nach. / Nimm es mit durchs / Tor!	Ein Schähfchen! Es läuft dir nach. Nimm es mit durchs Tor!	
+level_schaf_tuer	Ein Schäfchen! / Es läuft dir nach. / Nimm es mit durch / die Tür!	Ein Schähfchen! Es läuft dir nach. Nimm es mit durch die Tür!	
+level_schaf_bett	Schlaf gut, / Schäfchen! Das gibt / Licht gegen den / Nebel.	Schlaf gut, Schähfchen! Das gibt Licht gegen den Nebel.	
 versteck_start	{N} spielt / Verstecken!	spielt Verstecken!	
 versteck_gefunden	Gefunden! / Er kichert und wird / ein Stück kleiner.		
 versteck_gefunden_kurz	Gefunden!		
 sterne_7	Du bekommst sieben / Mut-Sterne!		
 sterne_8	Du bekommst acht / Mut-Sterne!		
-schaefchen_bett_1	Ein Schäfchen / schläft jetzt / im Bett!		
-schaefchen_bett_2	Zwei Schäfchen / schlafen jetzt / im Bett!		
+schaefchen_bett_1	Ein Schäfchen / schläft jetzt / im Bett!	Ein Schähfchen schläft jetzt im Bett!	
+schaefchen_bett_2	Zwei Schäfchen / schlafen jetzt / im Bett!	Zwei Schähfchen schlafen jetzt im Bett!	
