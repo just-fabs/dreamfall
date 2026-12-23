@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:dreamfall/core/aufgaben_plaetze.dart';
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/misch_plan.dart';
 import 'package:dreamfall/core/rang.dart';
@@ -21,6 +22,9 @@ class LevelPlan {
     required this.puzzleSeconds,
     required this.versuche,
     required this.sternchen,
+    required this.schaefchen,
+    required this.versteck,
+    required this.laternen,
   });
 
   final int level;
@@ -65,6 +69,26 @@ class LevelPlan {
   /// Sackgasse. Allein aus dem Seed bestimmt, ändert Labyrinth, Kristalle und
   /// Weg nicht.
   final List<Cell> sternchen;
+
+  /// Schlafplätze der Schäfchen (11.2), je am Ende eines Seitengangs.
+  final List<Cell> schaefchen;
+
+  /// Zelle, in der sich Grummel versteckt (11.4), oder `null`.
+  final Cell? versteck;
+
+  /// Laternen an Kreuzungen (11.3), von unten nach oben; die erste steht auf
+  /// dem geplanten Weg.
+  final List<Laterne> laternen;
+
+  /// Wie viele Dinge der Tabelle in 11.0 in diesem Labyrinth keinen Platz
+  /// fanden (Sternchen zählen nicht mit).
+  int get fehlendeDinge =>
+      schaefchenSoll(level) -
+      schaefchen.length +
+      laternenSoll(level) -
+      laternen.length +
+      versteckSoll(level) -
+      (versteck == null ? 0 : 1);
 
   /// Kristall 1 liegt höchstens so viele Zellreihen unter der Tor-Reihe
   /// (`torReihe - y`), damit das Tor beim Lösen meist im Bild ist.
@@ -150,7 +174,8 @@ class LevelPlan {
   ];
 
   /// Neustart nach „eingeholt“ (9.3): dasselbe Labyrinth mit denselben
-  /// Kristallen, demselben Weg und denselben Sternchen wie [alt]. Nur die
+  /// Kristallen, demselben Weg und denselben Plätzen für Sternchen,
+  /// Schäfchen, Versteck und Laternen wie [alt]. Nur die
   /// Rätselzeiten gelten für den aktuellen Rang ([puzzleSeconds]); das
   /// Zeitlimit wird daraus über [_minimumTime] neu gerechnet, damit es auch
   /// für längere Rätsel reicht.
@@ -181,6 +206,9 @@ class LevelPlan {
       puzzleSeconds: List.unmodifiable(puzzleSeconds),
       versuche: alt.versuche,
       sternchen: alt.sternchen,
+      schaefchen: alt.schaefchen,
+      versteck: alt.versteck,
+      laternen: alt.laternen,
     );
   }
 
@@ -274,6 +302,18 @@ class LevelPlan {
         balancing.bufferFor(level) /
         balancing.fogSpeedFor(gruselstufe);
 
+    final sternchen = _platziereSternchen(chosen.maze, chosen.order, seed);
+    final aufgaben = platziereAufgaben(
+      level: level,
+      seed: seed,
+      maze: chosen.maze,
+      crystals: chosen.order,
+      route: chosen.route,
+      sackgassen: geeigneteSackgassen(chosen.maze, chosen.order),
+      sternchen: sternchen,
+      vorDerTuer: _erreichbarOhneAusgang(chosen.maze),
+    );
+
     return LevelPlan._(
       level: level,
       seed: seed,
@@ -284,7 +324,10 @@ class LevelPlan {
       puzzleTypes: types,
       puzzleSeconds: secs,
       versuche: versuche,
-      sternchen: _platziereSternchen(chosen.maze, chosen.order, seed),
+      sternchen: sternchen,
+      schaefchen: aufgaben.schaefchen,
+      versteck: aufgaben.versteck,
+      laternen: aufgaben.laternen,
     );
   }
 

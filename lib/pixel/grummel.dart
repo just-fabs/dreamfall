@@ -37,6 +37,43 @@ final _lamp1 = hex('#ffe07a');
 final _lamp2 = hex('#fff6c2');
 final _bow = hex('#ff9a5c');
 
+/// Rechtes Lach-Auge ab Grummels Mitte je Radius im Level (Design-Spec 1.7),
+/// das linke ist gespiegelt.
+const _lachBogen = {
+  6: [(2, -2), (1, -1), (3, -1)],
+  7: [(2, -2), (3, -2), (1, -1), (4, -1)],
+  8: [(2, -3), (3, -3), (4, -3), (1, -2), (5, -2), (1, -1), (5, -1)],
+  9: [(3, -3), (4, -3), (5, -3), (2, -2), (6, -2), (2, -1), (6, -1)],
+};
+
+/// So weit ragt Grummel samt allem, was er trägt, links und rechts über die
+/// Spalte seiner Mitte hinaus, in px (Design-Spec 1.6). Das Ärmchen zählt
+/// gesenkt, sonst schwankte der Wert beim Winken.
+({int links, int rechts}) grummelUeberstand(
+  int r,
+  int stufe, {
+  Map<ItemSlot, String> items = const {},
+}) {
+  final rr = max(4, r);
+  // Bei diesen Radien ragen die Öhrchen 1 px über den Körper.
+  final koerper = rr == 6 || rr == 8 ? rr + 1 : rr;
+  final traegt = itemLod(rr) == ItemLod.mittel;
+  return (
+    links: [
+      koerper,
+      if (stufe >= 2) rr + 3,
+      if (stufe >= 5) rr + 5,
+      if (traegt && items.containsKey(ItemSlot.daneben)) (rr * 1.6).round() + 4,
+    ].reduce(max),
+    rechts: [
+      koerper,
+      if (stufe == 3 || stufe == 4) rr + 2,
+      if (stufe >= 7) rr + 5,
+      if (traegt && items.containsKey(ItemSlot.hand)) rr + 9,
+    ].reduce(max),
+  );
+}
+
 /// Zeichnet Grummel mit einer der drei alten Stufen (Port aus Mockup v7).
 void drawGrummel(
   Px g,
@@ -94,10 +131,15 @@ Map<GrummelSlot, Offset> grummelAnker(int cx, int cy, int r, int stufe) {
 /// Nachtlicht. Rund, Kulleraugen mit Glanz, rosa Wangen ab Stufe 0 und
 /// **nie Zähne** (F24, 8.3.2).
 ///
-/// [cx]/[cy] Mitte, [r] Radius in Pixeln, [t] Zeit in Sekunden. Mit [nebel]
-/// löst sich der Saum in Nebelfetzen dieser Farbe auf (Level, 8.3.1).
+/// [cx]/[cy] Mitte, [r] Radius in Pixeln, [t] Zeit in Sekunden. Mit [nebel],
+/// der Nebelfarbe an einem Pixel, löst sich der Saum in Nebelfetzen auf
+/// (Level, 8.3.1).
 /// [items] sind die getragenen Items je Slot (IDs, 8.5.1); je nach Radius
 /// werden alle 7 Slots (r ≥ 20), vier (r ≥ 10) oder nur der Kopf gezeigt.
+///
+/// Für das Versteck (11.4): [ohneSaum] führt den Körper gerade nach unten
+/// weiter, [ohrenHoch] hebt die Öhrchen um 1 px, [lachAugen] zeichnet Bögen
+/// statt der Kulleraugen.
 void drawGrummelStufe(
   Px g,
   int cx,
@@ -107,8 +149,11 @@ void drawGrummelStufe(
   double t, {
   bool sleeping = false,
   Begleiter? begleiter,
-  Color? nebel,
+  Color Function(int x, int y)? nebel,
   Map<ItemSlot, String> items = const {},
+  bool ohneSaum = false,
+  bool ohrenHoch = false,
+  bool lachAugen = false,
 }) {
   final st = stufe.clamp(0, 8);
   final rr = max(4, r);
@@ -126,9 +171,10 @@ void drawGrummelStufe(
   // Kuppel oben (0,92 · r), sanfter Wellensaum unten (Amplitude 1 px).
   for (var x = -rr; x <= rr; x++) {
     final top = (-sqrt(max(0, rr * rr - x * x)) * 0.92).round();
-    final bot =
-        (rr * 0.72 + sin((x + t * 5) / 2.2) + (x.abs() > rr * 0.85 ? -2 : 0))
-            .round();
+    final bot = ohneSaum
+        ? rr
+        : (rr * 0.72 + sin((x + t * 5) / 2.2) + (x.abs() > rr * 0.85 ? -2 : 0))
+              .round();
     bots[x] = bot;
     for (var y = top; y <= bot; y++) {
       final mx = x + rr + 3, my = y + rr + 3;
@@ -139,7 +185,7 @@ void drawGrummelStufe(
   if (rr >= 6) {
     final re = max(1.5, rr / 6);
     for (final sd in [-1, 1]) {
-      final hx = (sd * rr * 0.55).round(), hy = (-rr * 0.82).round();
+      final hx = (sd * rr * 0.55).round(), hy = (-rr * 0.82).round() - (ohrenHoch ? 1 : 0);
       for (var dy = -re.ceil(); dy <= re.ceil(); dy++) {
         for (var dx = -re.ceil(); dx <= re.ceil(); dx++) {
           if (dx * dx + dy * dy > re * re) continue;
@@ -178,9 +224,11 @@ void drawGrummelStufe(
     for (var x = -rr; x <= rr; x++) {
       final bx = cx + x, by = cy + bots[x]!;
       for (var d = 0; d < 2; d++) {
-        if (bayer[(by - d) & 3][bx & 3] < 9) g.px(bx, by - d, nebel);
+        if (bayer[(by - d) & 3][bx & 3] < 9) {
+          g.px(bx, by - d, nebel(bx, by - d));
+        }
       }
-      if ((x + rr) % 3 == 0) g.px(bx, by + 1, nebel);
+      if ((x + rr) % 3 == 0) g.px(bx, by + 1, nebel(bx, by + 1));
     }
   }
   if (tragen) {
@@ -206,8 +254,21 @@ void drawGrummelStufe(
   final blink = sleeping || (t % 3.6) < 0.15;
   final freundlich = st >= 4;
   final iris = freundlich ? _iris2 : _iris1;
+  final bogen = _lachBogen[rr];
   for (final sd in [-1, 1]) {
     final ex = cx + sd * abstand;
+    if (lachAugen && bogen != null) {
+      for (final (x, y) in bogen) {
+        g.px(cx + sd * x, cy + y, _out);
+      }
+      continue;
+    }
+    if (lachAugen) {
+      for (var xx = -er; xx <= er; xx++) {
+        g.px(ex + xx, ey - 1 + (1.5 * xx * xx / (er * er)).round(), _out);
+      }
+      continue;
+    }
     if (blink) {
       g.rect(ex - er, ey, er * 2 + 1, 1, _out);
       continue;
@@ -249,7 +310,7 @@ void drawGrummelStufe(
 
   g.flush();
   // Stufe 0: weiche Brauen, innere Enden oben (bekümmert, aber süß).
-  if (st == 0 && rr >= 6 && !blink) {
+  if (st == 0 && rr >= 6 && !blink && !lachAugen) {
     final by = ey - er - 2;
     for (final sd in [-1, 1]) {
       final ex = cx + sd * abstand;

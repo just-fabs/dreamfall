@@ -259,7 +259,6 @@ void main() {
         }
         expect(p.schwierigkeit.length, 16);
         expect(p.erklaerungen.length, 16);
-        expect(profilSchemaVersion, 4);
       },
     );
   });

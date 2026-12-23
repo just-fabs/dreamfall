@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'dart:ui';
 
 import 'package:dreamfall/audio/sfx.dart';
+import 'package:dreamfall/core/aufgaben_plaetze.dart' show zelleUeberDemBett;
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/game/world_tiles.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -102,6 +103,21 @@ class WorldLayout {
     final t = torKachel;
     return t == null ? const [] : [(t.$1, t.$2 - 1), (t.$1, t.$2 + 1)];
   }
+
+  /// Das Bett steht rechts vom Tor, weil links kein Platz ist.
+  bool get bettRechts {
+    final c = zelleUeberDemBett(maze);
+    return c != null && c.x > maze.torOben!.x;
+  }
+
+  /// Obere linke Ecke des Schäfchen-Betts in Welt-Pixeln, `null` ohne Tor. Es
+  /// liegt mittig auf der Wandkachel neben dem Pfosten.
+  Offset? get bettOrt {
+    final c = zelleUeberDemBett(maze);
+    if (c == null) return null;
+    final (zeile, spalte) = cellTile(c);
+    return Offset(tileX(spalte) - 1, tileY(zeile + 1));
+  }
 }
 
 /// Feste Deko auf dem Boden.
@@ -126,6 +142,11 @@ List<Decor> placeDecor(WorldLayout l, LevelPlan plan, DreamWorld world) {
     for (final c in plan.crystals) l.cellTile(c),
     // Sternchen zuerst: Die Deko weicht ihren Plätzen aus (Stufe 2).
     for (final c in plan.sternchen) l.cellTile(c),
+    // Ebenso den Plätzen der Aufgaben (11.1). An der Kreuzung liegt der
+    // Lichtkreis der Laterne.
+    for (final c in plan.schaefchen) l.cellTile(c),
+    if (plan.versteck case final c?) l.cellTile(c),
+    for (final laterne in plan.laternen) l.cellTile(laterne.kreuzung),
   };
   final (sr, sc) = l.cellTile(plan.maze.start);
 
@@ -150,9 +171,10 @@ List<Decor> placeDecor(WorldLayout l, LevelPlan plan, DreamWorld world) {
 
   final types = switch (world) {
     DreamWorld.wolkenwiese => [
-      'sheep', 'pond', 'mush', 'sheep', 'mush', 'flowers', 'flowers', //
+      // Keine Deko-Schafe: Ein Kind hielte sie für Schäfchen zum Retten.
+      'flowers', 'pond', 'mush', 'flowers', 'mush', 'flowers', 'flowers', //
     ],
-    DreamWorld.spielzimmer => ['teddy', 'ball', 'blocks', 'sheep', 'ball', 'blocks'],
+    DreamWorld.spielzimmer => ['teddy', 'ball', 'blocks', 'blocks', 'ball', 'blocks'],
     DreamWorld.unterwasser => [
       'seegras', 'muschel', 'seestern', 'blasen', 'amphore', 'faecher', //
       'seegras', 'seestern', 'blasen', 'faecher',

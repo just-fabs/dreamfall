@@ -1,10 +1,16 @@
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:dreamfall/core/abgabe.dart';
+import 'package:dreamfall/core/aufgaben_plaetze.dart';
 import 'package:dreamfall/core/balancing.dart';
 import 'package:dreamfall/core/fog.dart';
+import 'package:dreamfall/core/grummel_entwicklung.dart';
+import 'package:dreamfall/core/laternen_stand.dart';
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/player_mover.dart';
+import 'package:dreamfall/core/schaefchen_stand.dart';
+import 'package:dreamfall/core/versteck_stand.dart';
 import 'package:dreamfall/maze/maze.dart';
 
 enum LevelStatus { playing, won, caught }
@@ -54,6 +60,11 @@ class LevelSession {
     plan.maze.start,
     speed: balancing.playerCellsPerSecond,
     passable: _begehbar,
+    besetzt: _grummelSitzt,
+    onBesetzt: (_, _) {
+      _versteckBeginnt();
+      _findeGrummel();
+    },
   );
 
   final Set<Cell> solved = {};
@@ -278,15 +289,193 @@ class LevelSession {
     return true;
   }
 
+  // ----------------------------------------------------- Laternen (11.3)
+
+  late final LaternenWache _laternen = LaternenWache(plan.laternen, fog);
+
+  /// Die Laternen dieses Durchgangs, von unten nach oben.
+  List<LaternenStand> get laternen => _laternen.staende;
+
+  /// Eine Laterne wurde angezündet (für Ton und Sprache).
+  void Function(Laterne laterne)? onLaterneAngezuendet;
+
+  void _laternenAnzuenden(double x, double y) {
+    for (final s in _laternen.anzuenden(x, y)) {
+      onLaterneAngezuendet?.call(s.laterne);
+    }
+  }
+
+  // ---------------------------------------------------- Schäfchen (11.2)
+
+  /// Die Schäfchen dieses Durchgangs und die Kette hinter der Figur.
+  late final Schafherde herde = Schafherde(plan.maze, plan.schaefchen, fog);
+
+  /// Ein Schäfchen ist aufgewacht (für Ton und Sprache).
+  void Function(SchafStand schaf)? onSchaefchenWach;
+
+  void _schaefchenWecken(double x, double y) {
+    for (final s in herde.figurBei(Point(x, y), ruhig: animationenAus)) {
+      onSchaefchenWach?.call(s);
+    }
+  }
+
+  /// So weit weicht der Nebel je am Tor abgegebenem Schäfchen, in Reihen.
+  static const reihenJeSchaefchen = 0.5;
+
+  /// Zahl der Schäfchen, die in diesem Durchgang im Bett sind oder mit durch
+  /// die Tür gingen (0–2). Zählt ab dem Moment der Abgabe.
+  int get schaefchenAbgegeben => herde.abgegeben;
+
+  /// Die Figur hat das Tor-Feld verlassen, Schäfchen gehen ins Bett.
+  void Function(Abgabe abgabe)? onSchaefchenAbgabe;
+
+  /// Über einem Schäfchen im Bett springt ein Stern hoch (für den Ton).
+  void Function()? onSchaefchenStern;
+
+  /// Lichtstoß am Bett, der Nebel weicht.
+  void Function(Abgabe abgabe)? onBettLichtstoss;
+
+  bool _imTorFeld = false;
+
+  /// Die Figurmitte ist auf der offenen Tor-Kachel, der mittleren Hälfte der
+  /// Verbindung zwischen den Feldern unter und über dem Tor.
+  bool get _aufTorFeld {
+    final d = mover.moving;
+    if (!hatTor || !torOffen || d == null) return false;
+    return mover.progress > 0.25 &&
+        mover.progress < 0.75 &&
+        _istTor(mover.cell, plan.maze.neighbor(mover.cell, d));
+  }
+
+  bool _istTor(Cell a, Cell b) {
+    final u = plan.maze.torUnten, o = plan.maze.torOben;
+    return (a == u && b == o) || (a == o && b == u);
+  }
+
+  void _torFeldPruefen() {
+    final drauf = _aufTorFeld;
+    if (_imTorFeld && !drauf) {
+      _amTorAbgeben();
+      if (mover.y > plan.maze.torUnten!.y + 0.5) _versteckBeginnt();
+    }
+    _imTorFeld = drauf;
+  }
+
+  void _amTorAbgeben() {
+    final a = herde.amTorAbgeben(ruhig: animationenAus);
+    if (a != null) onSchaefchenAbgabe?.call(a);
+  }
+
+  void _abgabenWeiter(double ms) {
+    for (final a in herde.abgaben) {
+      final faellig = a.weiter(ms);
+      for (var i = 0; i < faellig.sterne; i++) {
+        onSchaefchenStern?.call();
+      }
+      if (faellig.licht) {
+        fog.pushBack(a.anzahl * reihenJeSchaefchen * fog.reihenzeit);
+        onBettLichtstoss?.call(a);
+      }
+    }
+  }
+
+  // ------------------------------------------------------ Versteck (11.4)
+
+  /// Grummels Versteck in diesem Durchgang.
+  late final VersteckStand versteck = VersteckStand(plan.versteck);
+
+  /// Ist Grummel an der Nebelkante gerade im Bild? Die Oberfläche setzt das.
+  /// Nur dann taucht er sichtbar ab.
+  bool Function()? grummelImBild;
+
+  /// Grummel versteckt sich, höchstens einmal je Durchgang (für die Sprache).
+  void Function()? onVersteckBeginnt;
+
+  /// Das Kind hat Grummel gefunden (für Ton und Sprache).
+  void Function()? onGrummelGefunden;
+
+  /// Er schrumpft, der Nebel weicht (für den Ton).
+  void Function()? onVersteckLicht;
+
+  /// So weit weicht der Nebel, wenn das Kind Grummel findet, in Reihen.
+  static const reihenFuerGrummel = 0.5;
+
+  /// Grummels Größe in Entwicklungsstufe [stufe] als Anteil von R (4.1), nach
+  /// dem Finden zusätzlich kleiner (11.4).
+  double grummelGroesse(int stufe) =>
+      (status == LevelStatus.won
+          ? groesseAmAusgang(stufe)
+          : groesseImLevel(stufe, solved.length)) *
+      (versteck.geschrumpft ? fundFaktor : 1);
+
+  /// Kann das Versteckspiel jetzt beginnen?
+  bool get _versteckMoeglich {
+    final platz = versteck.platz;
+    return platz != null &&
+        !versteck.begonnen &&
+        !doorOpen &&
+        !unterNebel(platz);
+  }
+
+  /// Die Figur hat das offene Tor-Feld nach oben verlassen.
+  void _versteckBeginnt() {
+    if (!_versteckMoeglich) return;
+    versteck.beginne(
+      abtauchen: !animationenAus && (grummelImBild?.call() ?? false),
+    );
+    onVersteckBeginnt?.call();
+  }
+
+  /// Grummel sitzt in der Zelle neben [c], die Figur bleibt davor stehen.
+  /// Über dem Tor gilt das schon in dem Schritt, in dem er sich versteckt.
+  bool _grummelSitzt(Cell c, Direction d) =>
+      versteck.platz != null &&
+      plan.maze.neighbor(c, d) == versteck.platz &&
+      (versteck.aktiv || (c == plan.maze.torOben && _versteckMoeglich));
+
+  /// Die Zelle, von der aus das Kind Grummel findet.
+  late final Cell? _vorVersteck = switch (versteck.platz) {
+    null => null,
+    final p => plan.maze.neighbor(p, _ausgaenge(p).single),
+  };
+
+  /// Ist sie der Abzweig, findet ihn dort erst ein Wisch in seine Richtung.
+  late final bool _amAbzweig = _ausgaenge(_vorVersteck!).length > 2;
+
+  Iterable<Direction> _ausgaenge(Cell c) =>
+      Direction.values.where((d) => plan.maze.isOpen(c, d));
+
+  void _findeGrummel() {
+    if (paused) return;
+    if (versteck.finde()) onGrummelGefunden?.call();
+  }
+
+  void _versteckEndet() {
+    if (versteck.beende().licht) _nebelWeichtFuerGrummel();
+  }
+
+  void _nebelWeichtFuerGrummel() =>
+      fog.pushBack(reihenFuerGrummel * fog.reihenzeit);
+
   void _zelleErreicht(Cell c) {
     final d = (c.x - _letzteZelle.x).abs() + (c.y - _letzteZelle.y).abs();
     if (d == 1) {
       final st = Strecke(_letzteZelle, c);
       _spur.add(st);
       _reich[st] = (0.0, 1.0);
+      if (_istTor(_letzteZelle, c)) {
+        // Auch wenn ein großer Schritt das Tor-Feld überspringt.
+        _imTorFeld = false;
+        _amTorAbgeben();
+        if (c == plan.maze.torOben) _versteckBeginnt();
+      }
     }
     _letzteZelle = c;
     sammleSternchen(c);
+    if (c == _vorVersteck && !_amAbzweig) _findeGrummel();
+    // Auch wenn ein großer Schritt über die Kreuzung hinausführt.
+    _laternenAnzuenden(c.x.toDouble(), c.y.toDouble());
+    _schaefchenWecken(c.x.toDouble(), c.y.toDouble());
   }
 
   /// Die Strecke, auf der die Figur gerade läuft, in [spur] aufnehmen und
@@ -311,7 +500,15 @@ class LevelSession {
   void update(double dt) {
     if (status != LevelStatus.playing || paused) return;
 
-    if (activePuzzle == null) {
+    final imRaetsel = activePuzzle != null;
+    if (!imRaetsel) {
+      _laternen.uhrenWeiter(dt * 1000);
+      herde.uhrenWeiter(dt * 1000, ruhig: animationenAus);
+      _abgabenWeiter(dt * 1000);
+      if (versteck.weiter(dt * 1000, ruhig: animationenAus).licht) {
+        _nebelWeichtFuerGrummel();
+        onVersteckLicht?.call();
+      }
       final t = _torMs;
       if (t != null && !_torGeoeffnet) {
         final neu = t + dt * 1000;
@@ -340,15 +537,21 @@ class LevelSession {
       for (final c in arrived) {
         _zelleErreicht(c);
         if (c == plan.maze.exit && doorOpen) {
+          herde.durchDieTuer();
           status = LevelStatus.won;
           return;
         }
         if (plan.crystals.contains(c) && !solved.contains(c)) {
           activePuzzle = c;
+          // Beim Schrumpfen nach Rätsel 2 sitzt er wieder an der Kante.
+          if (c == plan.crystals.last) _versteckEndet();
           onPuzzleReached?.call(c);
           break;
         }
       }
+      _torFeldPruefen();
+      _laternenAnzuenden(mover.x, mover.y);
+      _schaefchenWecken(mover.x, mover.y);
       _betritt();
       if (_vorDemTor) {
         _stehMs += dt * 1000;
@@ -365,6 +568,20 @@ class LevelSession {
     if (!started) return;
     fog.update(dt);
     _spurVerwehen();
+    final platz = versteck.platz;
+    // Ist er schon gefunden, laufen die Phasen unter dem Nebel zu Ende.
+    if (platz != null && !versteck.gefunden && unterNebel(platz)) {
+      versteck.beende();
+    }
+    // Im Rätsel wachen Schäfchen fertig auf, reihen sich ein und weichen dem
+    // Nebel, alle anderen Uhren stehen da. Im Bild, in dem es aufgeht, lief
+    // die Zeit oben schon.
+    if (imRaetsel) herde.wachUhrWeiter(dt * 1000, ruhig: animationenAus);
+    herde.aufstellen(
+      dt * 1000,
+      warten: activePuzzle != null,
+      ruhig: animationenAus,
+    );
     if (fog.covers(mover.y)) status = LevelStatus.caught;
   }
 

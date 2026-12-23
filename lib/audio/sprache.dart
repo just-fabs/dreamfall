@@ -396,25 +396,33 @@ abstract final class Sprache {
   );
 
   /// Mut-Sterne-Kette der Geschafft-Karte (Spec 6.2): `level_geschafft` →
-  /// `sterne_<N>` (N = Rätsel-Sterne + gefundene, 0 … 6) → bei [funde] ≥ 1
-  /// `sterne_gefunden_<funde>` → bei Weltende (D15) `hilfe_zurueck`.
+  /// `sterne_<N>` (N = Rätsel-Sterne + gefundene + Schäfchen, 0 … 8) → bei
+  /// [funde] ≥ 1 `sterne_gefunden_<funde>` → bei [schaefchen] ≥ 1
+  /// `schaefchen_bett_<schaefchen>` → bei Weltende (D15) `hilfe_zurueck`.
   /// Zwischen zwei Gliedern liegen je 300 ms.
   static void sageGeschafft(
     int sterne, {
     int funde = 0,
+    int schaefchen = 0,
     bool hilfeZurueck = false,
   }) {
     final f = funde.clamp(0, 2);
-    sageKette(
-      [
-        VoiceLine.levelGeschafft,
-        'sterne_${sterne.clamp(0, 6)}',
-        if (f >= 1) 'sterne_gefunden_$f',
-        if (hilfeZurueck) VoiceLine.hilfeZurueck,
-      ],
-      pausenMs: [300, if (f >= 1) 300, if (hilfeZurueck) 300],
-    );
+    final s = schaefchen.clamp(0, 2);
+    final kette = [
+      VoiceLine.levelGeschafft,
+      'sterne_${sterne.clamp(0, 8)}',
+      if (f >= 1) 'sterne_gefunden_$f',
+      if (s >= 1) 'schaefchen_bett_$s',
+      if (hilfeZurueck) VoiceLine.hilfeZurueck,
+    ];
+    sageKette(kette, pausenMs: List.filled(kette.length - 1, 300));
   }
+
+  /// Name → 150 ms → „spielt Verstecken!“ (11.4).
+  static void sageVersteckStart(String albtraumName) => sageKette(
+    [namensBaustein(albtraumName), VoiceLine.versteckStart],
+    pausenMs: const [150],
+  );
 
   /// Lob am Rätsel-Ende, bei Lösung ohne Hilfe mit `lob_ohne_hilfe` (300 ms
   /// Pause, Spec 6.2).

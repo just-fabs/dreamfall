@@ -1,7 +1,7 @@
 name: dreamfall
 description: "Dreamfall — ein sanftes Traumspiel für Kinder."
 publish_to: 'none'
-version: 1.9.1+34
+version: 1.10.0+35
 
 environment:
   sdk: ^3.13.7

@@ -1418,8 +1418,8 @@ class _PunktePainter extends CustomPainter {
   bool shouldRepaint(_PunktePainter old) => old.stufe != stufe || old.s != s;
 }
 
-/// Ein Level-Plättchen im Mut-Buch (24 × 20): Sticker mit bis zu 6 Mut-
-/// Sternen (Rätsel-Sterne und gefundene, 3 × 2), nächstes Level
+/// Ein Level-Plättchen im Mut-Buch (24 × 20): Sticker mit bis zu 8 Mut-
+/// Sternen (Rätsel, Sternchen und Schäfchen, 4 × 2), nächstes Level
 /// (gestrichelt mit Pfeil und Puls) oder noch leer. Ein Tipp auf ein
 /// geschafftes Plättchen zeigt das gewählte Ende (3.9).
 class MutBuchPlaettchen extends StatefulWidget {
@@ -1471,10 +1471,11 @@ class _PlaettchenState extends State<MutBuchPlaettchen>
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
-    // Rätsel-Sterne und gefundene Sternchen sind beides Mut-Sterne (3.9).
+    // Rätsel-Sterne, Sternchen und Schäfchen sind alles Mut-Sterne (3.9).
     final sterne =
         widget.profil.sterneLevel[widget.level - 1] +
-        widget.profil.fundeLevel[widget.level - 1];
+        widget.profil.fundeLevel[widget.level - 1] +
+        widget.profil.schaefchenLevel[widget.level - 1];
     final label = _geschafft
         ? 'Level ${widget.level}, $sterne ${sterne == 1 ? 'Mut-Stern' : 'Mut-Sterne'}'
         : _naechstes
@@ -1557,8 +1558,8 @@ class _PlaettchenPainter extends CustomPainter {
       g.rect(0, 0, 24, 20, goldDC);
       g.rect(1, 1, 22, 18, goldC);
       g.rect(2, 2, 20, 16, parchC);
-      // Block 14 × 9 unten im Plättchen, 3 × 2 Sterne zu 4 × 4 px.
-      zeichneMutBuchSterne(g, 7, 8, sterne);
+      // Block 19 × 9 unten auf dem Pergament (Zeilen 8–17, darunter Rahmen).
+      zeichneMutBuchSterne(g, 3, 8, sterne);
     } else if (naechstes) {
       final c = hex('#ffd25e');
       final a = (0.5 + 0.5 * puls);

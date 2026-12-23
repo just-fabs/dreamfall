@@ -435,8 +435,25 @@ class _DreamfallAppState extends State<DreamfallApp>
       torHinweise: p.torHinweise,
       onTorHinweisGezaehlt: (wert) =>
           unawaited(_v.torHinweisGezaehlt(p.slot, wert)),
-      onLevelEnde: (level, sterne, itemId, funde) =>
-          unawaited(_v.levelEnde(p.slot, level, sterne, itemId, funde: funde)),
+      laterneHinweise: p.laterneHinweise,
+      onLaterneHinweisGezaehlt: (wert) =>
+          unawaited(_v.laterneHinweisGezaehlt(p.slot, wert)),
+      schafHinweise: p.schafHinweise,
+      onSchafHinweisGezaehlt: (wert) =>
+          unawaited(_v.schafHinweisGezaehlt(p.slot, wert)),
+      versteckHinweise: p.versteckHinweise,
+      onVersteckHinweisGezaehlt: (wert) =>
+          unawaited(_v.versteckHinweisGezaehlt(p.slot, wert)),
+      onLevelEnde: (level, sterne, itemId, funde, schaefchen) => unawaited(
+        _v.levelEnde(
+          p.slot,
+          level,
+          sterne,
+          itemId,
+          funde: funde,
+          schaefchen: schaefchen,
+        ),
+      ),
       onAbspannFertig: () => unawaited(_abspannFertig(p.slot)),
       hilfen: p.hilfen,
       onHilfeGenutzt: () => unawaited(_v.hilfeVerbraucht(p.slot)),
@@ -797,21 +814,25 @@ class _DreamfallAppState extends State<DreamfallApp>
           Overlays.abspann: (context, game) =>
               AbspannScreen(game: game, mutSterne: _aktiv?.mutSterne ?? 0),
           Overlays.won: (context, game) {
-            // Spec 4.3: r Rätsel-Sterne (dieses Durchgangs, höchstens 4) und
-            // f gefundene Sternchen; gespeichert wird der Bestwert.
+            // Spec 4.3, 11.6: r Rätsel-Sterne (dieses Durchgangs, höchstens
+            // 4), f gefundene Sternchen und s Schäfchen, am Tor abgegeben oder
+            // mit durch die Tür gegangen; gespeichert wird der Bestwert.
             final r = min(4, game.mutSterneLevel);
             final f = game.session.sternchenGefunden;
+            final s = game.session.schaefchenAbgegeben;
             return MessageCard(
               game: game,
-              // Spec 6.2: `level_geschafft` → `sterne_N` → `sterne_gefunden_f`.
+              // Spec 11.6: `level_geschafft` → `sterne_N` →
+              // `sterne_gefunden_f` → `schaefchen_bett_s`.
               sprechen: () => Sprache.sageGeschafft(
-                r + f,
+                r + f + s,
                 funde: f,
+                schaefchen: s,
                 hilfeZurueck: game.hilfeErstattet,
               ),
               title: 'Guten Morgen!',
               text: 'Du hast es\ngeschafft!',
-              sterne: (raetsel: r, gefunden: f),
+              sterne: (raetsel: r, gefunden: f, schaefchen: s),
               zusatzzeile: game.hilfeErstattet ? '+1 Hilfe zurück!' : null,
               // B2: zwei Wege (4.3) und das Aufwach-Bild statt Grummel.
               button: 'Nächste Nacht',

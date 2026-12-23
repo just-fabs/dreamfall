@@ -31,7 +31,7 @@ DreamfallGame _spiel(WidgetTester tester) => tester
     .widget<GameWidget<DreamfallGame>>(find.byType(GameWidget<DreamfallGame>))
     .game!;
 
-/// Startet Level 5 (Seed 3: Maze 3 × 16, Kristall 1 bei Zelle (2, 7), weit
+/// Startet Level 5 (Seed 2: Maze 3 × 16, Kristall 1 bei Zelle (2, 7), weit
 /// außerhalb des Bildes, wenn die Figur am Start steht).
 Future<DreamfallGame> _starte(
   WidgetTester tester, {
@@ -40,7 +40,7 @@ Future<DreamfallGame> _starte(
   tester.view.physicalSize = Size(breite, 2400);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(DreamfallApp(seed: 3, startLevel: 5, setup: _kid));
+  await tester.pumpWidget(DreamfallApp(seed: 2, startLevel: 5, setup: _kid));
   await _frames(tester, 30);
   return _spiel(tester);
 }

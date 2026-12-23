@@ -201,3 +201,192 @@ class TorSprachRegel {
     return null;
   }
 }
+
+/// Hinweissätze zu Laterne, Schäfchen und Versteck (UX-Spec 11.7).
+enum AufgabenSatz {
+  laterne(VoiceLine.levelLaterne),
+  schafTor(VoiceLine.levelSchafTor),
+  schafTuer(VoiceLine.levelSchafTuer),
+  schafBett(VoiceLine.levelSchafBett),
+
+  /// Davor spricht der Aufrufer den Namen.
+  versteckStart(VoiceLine.versteckStart),
+  versteckGefunden(VoiceLine.versteckGefunden),
+  versteckGefundenKurz(VoiceLine.versteckGefundenKurz);
+
+  const AufgabenSatz(this.id);
+
+  final String id;
+}
+
+/// In wie vielen Leveln je Profil ein Hinweis zu Laterne, Schäfchen oder
+/// Versteck läuft (je ein eigener Zähler, UX-Spec 11.8).
+const aufgabenHinweiseMax = 3;
+
+class _Wartend {
+  _Wartend(this.satz, this.nach);
+
+  final AufgabenSatz satz;
+
+  /// Frühestens in so vielen ms, erst danach läuft [rest].
+  double nach;
+  double rest = AufgabenSprachRegel.wartenMs;
+}
+
+/// Sprach-Regeln zu Laterne, Schäfchen und Versteck (UX-Spec 11.1, 11.5), für
+/// ein Level mit allen Durchgängen. Reine Logik wie [TorSprachRegel].
+///
+/// - Kein Satz unterbricht eine laufende Stimme. Er wartet höchstens
+///   [wartenMs] und entfällt sonst.
+/// - Jeder Hinweis läuft höchstens einmal je Level und nur, solange sein
+///   Zähler am Levelanfang unter [aufgabenHinweiseMax] lag. War er im
+///   abgebrochenen Durchgang nicht zu hören, bekommt er im nächsten eine neue
+///   Gelegenheit.
+/// - Nach der Abgabe am Tor kommt `versteck_start` [pauseNachBettMs] nach dem
+///   Ende von `level_schaf_bett`. Solange dieser Satz läuft, steht die
+///   Wartezeit, sonst käme die Ansage nie.
+class AufgabenSprachRegel {
+  AufgabenSprachRegel({
+    required int laterneHinweise,
+    required int schafHinweise,
+    required int versteckHinweise,
+  }) : _laterne = laterneHinweise < aufgabenHinweiseMax,
+       _schaf = schafHinweise < aufgabenHinweiseMax,
+       _versteck = versteckHinweise < aufgabenHinweiseMax;
+
+  static const wartenMs = 2000.0;
+  static const pauseNachBettMs = 300.0;
+
+  /// So lange nach dem Finden kichert Grummel erst (11.4, Phase 2).
+  static const gefundenNachMs = 700.0;
+
+  final bool _laterne;
+  final bool _schaf;
+  final bool _versteck;
+
+  final Set<AufgabenSatz> _gehoert = {};
+  final Set<AufgabenSatz> _angemeldet = {};
+  final List<_Wartend> _wartend = [];
+  double _stille = 0;
+  bool _bettSpricht = false;
+  bool _nachBett = false;
+
+  /// Welche Zähler am Levelende um 1 steigen.
+  bool get laterneGehoert => _gehoert.contains(AufgabenSatz.laterne);
+  bool get schafGehoert =>
+      _wachGehoert || _gehoert.contains(AufgabenSatz.schafBett);
+  bool get versteckGehoert => _gehoert.contains(AufgabenSatz.versteckStart);
+
+  bool get _wachGehoert =>
+      _gehoert.contains(AufgabenSatz.schafTor) ||
+      _gehoert.contains(AufgabenSatz.schafTuer);
+
+  /// Neustart: Alles kann noch einmal zum ersten Mal passieren.
+  void neuerDurchgang() {
+    _angemeldet.clear();
+    _bettSpricht = _nachBett = false;
+    verwerfe();
+  }
+
+  /// Ein Rätsel geht auf: Was noch wartet, wäre danach veraltet.
+  void verwerfe() => _wartend.clear();
+
+  void laterneAn() {
+    if (_laterne && !laterneGehoert) _melde(AufgabenSatz.laterne);
+  }
+
+  void schafWach({required bool untererRaum}) {
+    // Nur das erste Schäfchen des Durchgangs, egal in welchem Raum.
+    if (!_schaf ||
+        _wachGehoert ||
+        _angemeldet.contains(AufgabenSatz.schafTor) ||
+        _angemeldet.contains(AufgabenSatz.schafTuer)) {
+      return;
+    }
+    _melde(untererRaum ? AufgabenSatz.schafTor : AufgabenSatz.schafTuer);
+  }
+
+  void schafImBett() {
+    if (_schaf && !_gehoert.contains(AufgabenSatz.schafBett)) {
+      _melde(AufgabenSatz.schafBett);
+    }
+  }
+
+  void versteckBeginnt() {
+    if (_versteck && !versteckGehoert) _melde(AufgabenSatz.versteckStart);
+  }
+
+  /// Kein Hinweis, sondern die Antwort auf das Finden: in jedem Durchgang.
+  void grummelGefunden() => _melde(
+    _versteck
+        ? AufgabenSatz.versteckGefunden
+        : AufgabenSatz.versteckGefundenKurz,
+    nach: gefundenNachMs,
+  );
+
+  void _melde(AufgabenSatz satz, {double nach = 0}) {
+    if (_angemeldet.add(satz)) _wartend.add(_Wartend(satz, nach));
+  }
+
+  /// Ein Bild weiterrechnen. Liefert den Satz, der jetzt gesprochen werden
+  /// soll (der Aufrufer sagt ihn, damit gilt er als gehört), sonst `null`.
+  ///
+  /// [aktiv]: false bei Pause, Minigame und Karten (die Uhr steht).
+  /// [stumm]: Ton aus – nichts wird gesprochen und nichts gezählt.
+  /// [spricht]: Eine Stimme läuft gerade.
+  /// [torSatzZuerst]: Ein Satz am Tor ist dran oder steht noch aus.
+  /// [grummelVersteckt]: Das Versteckspiel läuft, er ist nicht gefunden.
+  AufgabenSatz? update(
+    double dtMs, {
+    required bool aktiv,
+    required bool stumm,
+    required bool spricht,
+    required bool torSatzZuerst,
+    required bool grummelVersteckt,
+  }) {
+    if (!aktiv) return null;
+    if (stumm) {
+      _wartend.clear();
+      return null;
+    }
+    if (spricht) {
+      _stille = 0;
+    } else {
+      _stille += dtMs;
+      _bettSpricht = false;
+    }
+    // Die Ansage zum Versteckspiel kommt nicht mehr, wenn es vorbei ist.
+    if (!grummelVersteckt) {
+      _wartend.removeWhere((w) => w.satz == AufgabenSatz.versteckStart);
+    }
+
+    AufgabenSatz? jetzt;
+    for (final w in [..._wartend]) {
+      if (w.nach > 0) {
+        w.nach -= dtMs;
+        if (w.nach > 0) continue;
+      }
+      final nachBett = w.satz == AufgabenSatz.versteckStart && _nachBett;
+      final frei =
+          jetzt == null &&
+          !spricht &&
+          !torSatzZuerst &&
+          (!nachBett || _stille >= pauseNachBettMs);
+      if (frei) {
+        jetzt = w.satz;
+        _wartend.remove(w);
+        _gehoert.add(w.satz);
+        if (w.satz == AufgabenSatz.schafBett) {
+          _bettSpricht = _nachBett = true;
+          _stille = 0;
+        }
+      } else if (nachBett && _bettSpricht) {
+        // Die Wartezeit steht.
+      } else {
+        w.rest -= dtMs;
+        if (w.rest <= 0) _wartend.remove(w); // entfällt
+      }
+    }
+    return jetzt;
+  }
+}

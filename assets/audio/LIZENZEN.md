@@ -21,3 +21,9 @@ Alle übrigen Dateien (`robi_1–3`, `baer_1–3`, `grummel_*`, alle früheren
 Effekte und Musikstücke) entstehen synthetisch durch `tool/make_sounds.py` bzw.
 `tool/make_figuren_sounds.py` aus Oszillatoren, Formantfiltern und Rauschen.
 Keine Samples.
+
+`laterne.wav` (Laterne anzünden): `tool/make_sounds.py`, aus Rauschen, Sinus und
+Spieluhr-Ton.
+
+`maeh.wav` (Schäfchen wacht auf): `tool/make_sounds.py`, aus einem gefilterten
+Pulston.

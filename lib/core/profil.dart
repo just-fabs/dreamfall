@@ -17,11 +17,20 @@ const anzahlLevel = 16;
 /// Aktuelle `schemaVersion` der Profildatei (2 = Items, UX-Spec (Vault)
 /// 8.10; 3 = Sternchen-Funde `fundeLevel` und `torHinweise`, 9.7; 4 = 16
 /// Minigame-Einträge, `mischSeed`, `durchlauf`, `neueSpieleAb`, D28
-/// Nachtrag 1/4). Ältere Schemata werden beim Lesen migriert.
-const profilSchemaVersion = 4;
+/// Nachtrag 1/4; 5 = Schäfchen `schaefchenLevel` und die Zähler
+/// `laterneHinweise`, `schafHinweise`, `versteckHinweise`, 11.8). Ältere
+/// Schemata werden beim Lesen migriert.
+const profilSchemaVersion = 5;
 
 /// Höchstens so viele Sternchen je Level (UX-Spec (Vault) 9.7).
 const maxFundeJeLevel = 2;
+
+/// Höchstens so viele Schäfchen je Level (UX-Spec (Vault) 11.8).
+const maxSchaefchenJeLevel = 2;
+
+/// Höchstens so viele Mut-Sterne auf der ganzen Reise (11.6): 64 aus Rätseln,
+/// 32 Sternchen, 24 Schäfchen (Level 3–6 je 1, ab Level 7 je 2).
+const maxMutSterne = 120;
 
 /// Version der Hilfen-Regel in der Profildatei (D16): fehlt die Marke, kommt
 /// das Profil aus 1.3.x und wird unter 6 Jahren einmalig auf 4 aufgefüllt.
@@ -74,6 +83,10 @@ class Profil {
     List<int>? sterneLevel,
     List<int>? fundeLevel,
     this.torHinweise = 0,
+    List<int>? schaefchenLevel,
+    this.laterneHinweise = 0,
+    this.schafHinweise = 0,
+    this.versteckHinweise = 0,
     List<String?>? endeLevel,
     ItemBestand? itemBestand,
     this.neuesGezeigt = true,
@@ -102,16 +115,8 @@ class Profil {
        sterneLevel = List.unmodifiable(
          sterneLevel ?? List<int>.filled(anzahlLevel, 0),
        ),
-       fundeLevel = List.unmodifiable(
-         fundeLevel == null
-             ? List<int>.filled(anzahlLevel, 0)
-             : [
-                 for (var i = 0; i < anzahlLevel; i++)
-                   i < fundeLevel.length
-                       ? fundeLevel[i].clamp(0, maxFundeJeLevel)
-                       : 0,
-               ],
-       ),
+       fundeLevel = _jeLevel(fundeLevel, maxFundeJeLevel),
+       schaefchenLevel = _jeLevel(schaefchenLevel, maxSchaefchenJeLevel),
        endeLevel = List.unmodifiable(
          endeLevel ?? List<String?>.filled(anzahlLevel, null),
        ),
@@ -123,6 +128,12 @@ class Profil {
        zuletztGespieltAm = zuletztGespieltAm ?? angelegtAm,
        mischSeed = (mischSeed ?? mischSeedAusAltenDaten(angelegtAm, slot))
            .clamp(0, maxMischSeed);
+
+  /// Genau [anzahlLevel] Werte, je 0 bis [max]; was fehlt, ist 0.
+  static List<int> _jeLevel(List<int>? werte, int max) => List.unmodifiable([
+    for (var i = 0; i < anzahlLevel; i++)
+      werte != null && i < werte.length ? werte[i].clamp(0, max) : 0,
+  ]);
 
   /// Neues Profil aus der Auswahl (nach „Los geht's“). Slot und Zeit
   /// kommen von außen, die Startschwierigkeit aus dem Alter (3.13).
@@ -175,6 +186,16 @@ class Profil {
   /// Anzahl der Level, in denen `level_tor_auf` gespielt wurde (≥ 0). Wird
   /// erst in Stufe 3 gezählt, steht aber schon im Schema (Schema 3, 9.7).
   final int torHinweise;
+
+  /// Abgegebene Schäfchen, bester Wert je Level (16 Einträge, je 0–2). Bleibt
+  /// bei „Nochmal träumen“ erhalten, wie [fundeLevel] (Schema 5, 11.8).
+  final List<int> schaefchenLevel;
+
+  /// Anzahl der Level, in denen `level_laterne`, ein `level_schaf_*` bzw.
+  /// `versteck_start` gespielt wurde (je ≥ 0, Schema 5, 11.8).
+  final int laterneHinweise;
+  final int schafHinweise;
+  final int versteckHinweise;
 
   /// Veraltet (Schema 1): gewähltes gutes Ende je Level. Wird nicht mehr
   /// gelesen oder verändert, aber unverändert mitgeschrieben, damit ein
@@ -231,11 +252,17 @@ class Profil {
   /// im Profil; fehlt das Feld (altes Profil), sind es 2.
   final int hilfen;
 
-  /// Abgeleitet (nicht gespeichert): Summe der besten Rätsel-Sterne und der
-  /// besten Sternchen-Funde (höchstens 6 je Level, 96 insgesamt).
-  int get mutSterne =>
-      sterneLevel.fold(0, (a, b) => a + b) +
-      fundeLevel.fold(0, (a, b) => a + b);
+  /// Abgeleitet (nicht gespeichert): Summe der besten Rätsel-Sterne, der
+  /// besten Sternchen-Funde und der besten Schäfchen (höchstens 8 je Level,
+  /// [maxMutSterne] insgesamt).
+  int get mutSterne => min(
+    maxMutSterne,
+    [
+      ...sterneLevel,
+      ...fundeLevel,
+      ...schaefchenLevel,
+    ].fold(0, (a, b) => a + b),
+  );
 
   int get anzahlGeschafft => geschafft.where((g) => g).length;
 
@@ -249,6 +276,10 @@ class Profil {
     List<int>? sterneLevel,
     List<int>? fundeLevel,
     int? torHinweise,
+    List<int>? schaefchenLevel,
+    int? laterneHinweise,
+    int? schafHinweise,
+    int? versteckHinweise,
     List<String?>? endeLevel,
     ItemBestand? itemBestand,
     bool? neuesGezeigt,
@@ -279,6 +310,10 @@ class Profil {
     sterneLevel: sterneLevel ?? this.sterneLevel,
     fundeLevel: fundeLevel ?? this.fundeLevel,
     torHinweise: torHinweise ?? this.torHinweise,
+    schaefchenLevel: schaefchenLevel ?? this.schaefchenLevel,
+    laterneHinweise: laterneHinweise ?? this.laterneHinweise,
+    schafHinweise: schafHinweise ?? this.schafHinweise,
+    versteckHinweise: versteckHinweise ?? this.versteckHinweise,
     endeLevel: endeLevel ?? this.endeLevel,
     itemBestand: itemBestand ?? this.itemBestand,
     neuesGezeigt: neuesGezeigt ?? this.neuesGezeigt,
@@ -305,6 +340,7 @@ class Profil {
     required int level,
     required int sterne,
     int funde = 0,
+    int schaefchen = 0,
     required DateTime jetzt,
   }) {
     final i = level.clamp(1, anzahlLevel) - 1;
@@ -315,21 +351,18 @@ class Profil {
     return copyWith(
       geschafft: g,
       sterneLevel: s,
-      fundeLevel: _mitFunden(i, funde),
+      fundeLevel: _mitBestem(fundeLevel, i, funde),
+      schaefchenLevel: _mitBestem(schaefchenLevel, i, schaefchen),
       naechstesLevel: next > naechstesLevel ? next : naechstesLevel,
       hilfen: hilfenNachLevel(level, hilfen, hilfenMaxFuer(alter)),
       zuletztGespieltAm: jetzt,
     );
   }
 
-  /// [fundeLevel] mit `max(alt, funde)` an Stelle [i] (0-basiert), [funde]
-  /// auf 0–2 begrenzt. Nie weniger als vorher.
-  List<int> _mitFunden(int i, int funde) {
-    final f = [...fundeLevel];
-    final neu = funde.clamp(0, maxFundeJeLevel);
-    if (neu > f[i]) f[i] = neu;
-    return f;
-  }
+  /// [werte] mit `max(alt, neu)` an Stelle [i] (0-basiert), nie weniger als
+  /// vorher. Den Höchstwert je Level begrenzt der Konstruktor.
+  static List<int> _mitBestem(List<int> werte, int i, int neu) =>
+      [...werte]..[i] = max(werte[i], neu);
 
   /// Eine Hilfe wurde verbraucht (D15): Vorrat −1, nie unter 0.
   Profil mitHilfeVerbraucht() => hilfen <= 0 ? this : copyWith(hilfen: hilfen - 1);
@@ -347,6 +380,7 @@ class Profil {
     required int level,
     required int sterne,
     int funde = 0,
+    int schaefchen = 0,
     String? itemId,
     required DateTime jetzt,
   }) {
@@ -361,7 +395,8 @@ class Profil {
     return copyWith(
       geschafft: g,
       sterneLevel: s,
-      fundeLevel: _mitFunden(i, funde),
+      fundeLevel: _mitBestem(fundeLevel, i, funde),
+      schaefchenLevel: _mitBestem(schaefchenLevel, i, schaefchen),
       itemBestand: itemId == null
           ? itemBestand
           : itemBestand.mitGeschenk(level, itemId),
@@ -465,6 +500,10 @@ class Profil {
     'sterneLevel': sterneLevel,
     'fundeLevel': fundeLevel,
     'torHinweise': torHinweise,
+    'schaefchenLevel': schaefchenLevel,
+    'laterneHinweise': laterneHinweise,
+    'schafHinweise': schafHinweise,
+    'versteckHinweise': versteckHinweise,
     'endeLevel': endeLevel,
     ...itemBestand.toJson(),
     'neuesGezeigt': neuesGezeigt,
@@ -487,9 +526,9 @@ class Profil {
   ///
   /// [schema] ist die `schemaVersion` des Dokuments. Bei 1 werden die Items
   /// deterministisch aus den geschafften Leveln erzeugt (8.10, Migration),
-  /// bei 2, 3 und 4 gelesen und geprüft (3 kennt zusätzlich Funde und
-  /// Tor-Hinweise, 4 die Felder für „Reihenfolge mischen“; fehlt etwas,
-  /// gelten die Vorgaben).
+  /// bei 2 bis 5 gelesen und geprüft (3 kennt zusätzlich Funde und
+  /// Tor-Hinweise, 4 die Felder für „Reihenfolge mischen“, 5 Schäfchen und
+  /// ihre Hinweis-Zähler; fehlt etwas, gelten die Vorgaben).
   factory Profil.fromJson(Object? json, {int schema = profilSchemaVersion}) {
     if (json is! Map) throw const FormatException('Profil ist kein Objekt');
 
@@ -542,6 +581,19 @@ class Profil {
         for (var i = 0; i < anzahlLevel; i++)
           if (i < v.length && ok(v[i])) v[i] as T else standard(),
       ];
+    }
+
+    /// Werte je Level: Fehlt das Feld (altes Profil), sind es lauter 0. Werte
+    /// außerhalb 0–[max] werden begrenzt, Unbrauchbares wird 0 (kein Absturz).
+    List<int> werteJeLevel(String key, int max) => [
+      for (final x in liste<Object?>(key, (_) => true, standard: () => 0))
+        x is int ? x.clamp(0, max) : 0,
+    ];
+
+    /// Zähler ab 0: fehlt er oder ist er unbrauchbar, ist es 0.
+    int zaehler(String key) {
+      final v = json[key];
+      return v is int ? v.clamp(0, 1 << 30) : 0;
     }
 
     /// Review R1-11: fehlende Einträge (neues Minigame) bekommen den
@@ -612,19 +664,14 @@ class Profil {
         (x) => x is int && x >= 0 && x <= 4,
         standard: () => 0,
       ),
-      // Schema 3: fehlt das Feld (altes Profil), sind es lauter 0. Werte
-      // außerhalb 0–2 werden begrenzt, Unbrauchbares wird 0 (kein Absturz).
-      fundeLevel: [
-        for (final x in liste<Object?>(
-          'fundeLevel',
-          (_) => true,
-          standard: () => 0,
-        ))
-          x is int ? x.clamp(0, maxFundeJeLevel) : 0,
-      ],
-      torHinweise: json['torHinweise'] is int
-          ? (json['torHinweise'] as int).clamp(0, 1 << 30)
-          : 0,
+      // Schema 3.
+      fundeLevel: werteJeLevel('fundeLevel', maxFundeJeLevel),
+      torHinweise: zaehler('torHinweise'),
+      // Schema 5.
+      schaefchenLevel: werteJeLevel('schaefchenLevel', maxSchaefchenJeLevel),
+      laterneHinweise: zaehler('laterneHinweise'),
+      schafHinweise: zaehler('schafHinweise'),
+      versteckHinweise: zaehler('versteckHinweise'),
       endeLevel: liste<String?>(
         'endeLevel',
         (x) => x == null || x is String,

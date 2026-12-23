@@ -7,9 +7,13 @@ import 'package:dreamfall/core/grummel_entwicklung.dart';
 import 'package:dreamfall/core/items.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/core/tor_ansicht.dart';
+import 'package:dreamfall/core/versteck_stand.dart';
+import 'package:dreamfall/game/laternen.dart';
+import 'package:dreamfall/game/nebel_form.dart';
 import 'package:dreamfall/game/world.dart';
 import 'package:dreamfall/game/world_tiles.dart';
 import 'package:dreamfall/pixel/grummel.dart';
+import 'package:dreamfall/pixel/laterne_sprite.dart' show LaternenBild;
 import 'package:dreamfall/pixel/nebel_farben.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/sprites.dart';
@@ -880,54 +884,6 @@ class PlayerComponent extends Component {
   }
 }
 
-/// Der Begleiter läuft der Figur auf ihrem Weg hinterher.
-class BuddyComponent extends Component {
-  BuddyComponent(this.player, this.sprite, this.world) : super(priority: 3);
-
-  final PlayerComponent player;
-  final PixelSprite sprite;
-  final DreamWorld world;
-  final List<Offset> _trail = [];
-  double t = 0;
-
-  static const _distance = 15.0;
-
-  @override
-  void update(double dt) {
-    t += dt;
-    final head = Offset(player.position.x, player.position.y);
-    if (_trail.isEmpty || (_trail.last - head).distance >= 1) _trail.add(head);
-    if (_trail.length > 200) _trail.removeRange(0, _trail.length - 200);
-  }
-
-  Offset? _position() {
-    if (_trail.length < 2) return null;
-    var remaining = _distance;
-    for (var i = _trail.length - 1; i > 0; i--) {
-      final seg = _trail[i] - _trail[i - 1];
-      final len = seg.distance;
-      if (len >= remaining) {
-        return _trail[i] - seg * (remaining / len);
-      }
-      remaining -= len;
-    }
-    return null;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final g = Px(canvas);
-    final pos =
-        _position() ?? Offset(player.position.x - 11, player.position.y + 2);
-    final x = pos.dx.roundToDouble(), y = pos.dy.roundToDouble();
-    g.rect(x - 4, y + 6, 8, 2, world.shadow);
-    final bob = ((t * 3).floor() + 1) % 2;
-    final faceLeft = pos.dx > player.position.x;
-    g.image(sprite.image, x - 8, y - 9 - bob, flip: faceLeft);
-    g.flush();
-  }
-}
-
 /// Glühwürmchen und Sternenstaub über dem ganzen Level.
 class FirefliesComponent extends Component {
   FirefliesComponent(this.layout, int seed, this.visible, [this.world])
@@ -1028,7 +984,7 @@ class FogComponent extends Component {
   /// Hand, Daneben oder nur das Kopf-Symbol.
   final Map<ItemSlot, String> items;
 
-  /// Zeit für Wellen und Grummel (läuft immer).
+  /// Zeit für Wirbel und Grummel (läuft immer).
   double t = 0;
 
   /// Zeit für Farbzyklus und Funkeln: steht bei „Animationen entfernen“
@@ -1036,18 +992,32 @@ class FogComponent extends Component {
   double zyklusT = 0;
   double? _grummelX;
 
+  /// Zeit für die Wellen der Kante. Steht, solange das Licht einer Laterne
+  /// die Kante formt.
+  double _wellenT = 0;
+
+  /// Grummels Platz neben dem Licht einer Laterne (Design-Spec 1.6): Spalte
+  /// der Kreuzungsmitte, Seite (−1 links, 1 rechts) und wie weit er schon
+  /// dort ist (0 bis 1).
+  int _lichtMitte = 0;
+  int _lichtSeite = 1;
+  double _nebenLicht = 0;
+  bool _imHalt = false;
+
   double _faktor = 1;
   double _von = 1;
   double _nach = 1;
   double _tween = 1;
   double _funkelnBis = -1;
   bool _gestartet = false;
+  bool _warWeg = false;
 
   // Farbband (siehe Klassenkommentar).
   ui.Image? _band;
   List<int> _bandPhasen = const [];
   int _bandX0 = 0;
   bool _bandStatisch = false;
+  double _bandZyklusT = 0;
   Paint? _bandPaint;
 
   /// Wie oft das Band neu gerendert wurde (Test: nicht in jedem Bild).
@@ -1055,15 +1025,45 @@ class FogComponent extends Component {
 
   double get fogTop => layout.cellCenter(0, session.fog.edge).dy + 4;
 
+  /// Die Laterne, an der der Nebel gerade steht, und was von ihr zu sehen ist.
+  (Offset, LaternenAnsicht)? get _halt {
+    for (final s in session.laternen) {
+      if (!s.haeltNebel) continue;
+      final k = s.laterne.kreuzung;
+      return (
+        layout.cellCenter(k.x.toDouble(), k.y.toDouble()),
+        LaternenAnsicht.von(s, ruhig: session.animationenAus),
+      );
+    }
+    return null;
+  }
+
+  /// Form der Kante während eines Halts (Design-Spec 1.6), sonst `null`.
+  NebelForm? get form {
+    final h = _halt;
+    if (h == null) return null;
+    return NebelForm(
+      linie: fogTop.round(),
+      mitte: h.$1.dx.round(),
+      anteil: h.$2.kante,
+      welle: _welle,
+    );
+  }
+
+  /// Wolkenkante: Summe zweier Sinus, ± 5 px, nichts Spitzes (F24).
+  int _welle(int x) =>
+      (sin((x + _wellenT * 7) / 9) * 3.5 + sin((x - _wellenT * 4) / 5) * 1.5)
+          .round();
+
   /// Zielgröße als Anteil von R: Startgröße, je gelöstem Rätsel kleiner,
   /// an der offenen Tür 30 % (4.1).
-  double get zielFaktor => session.status == LevelStatus.won
-      ? groesseAmAusgang(stufe)
-      : groesseImLevel(stufe, session.solved.length);
+  double get zielFaktor => session.grummelGroesse(stufe);
 
   @override
   void update(double dt) {
     t += dt;
+    final halt = _halt;
+    if (halt == null || halt.$2.bild == LaternenBild.glut) _wellenT += dt;
     if (!animationenAus) zyklusT += dt;
     final m = session.mover;
     final px = layout.cellCenter(m.x, m.y).dx;
@@ -1074,9 +1074,13 @@ class FogComponent extends Component {
 
     // Schrumpf-Animation: 600 ms, ease-out (4.1).
     final ziel = zielFaktor;
-    if (!_gestartet) {
+    final weg = session.versteck.wegVonDerKante;
+    if (!_gestartet || weg || _warWeg) {
+      // Aus dem Versteck kommt er fertig geschrumpft zurück.
       _gestartet = true;
       _faktor = _von = _nach = ziel;
+      _tween = 1;
+      _funkelnBis = -1;
     } else if (ziel != _nach) {
       _von = _faktor;
       _nach = ziel;
@@ -1089,6 +1093,44 @@ class FogComponent extends Component {
       _faktor = _von + (_nach - _von) * (1.0 - rest * rest);
       if (_tween >= 1) _faktor = _nach;
     }
+    _warWeg = weg;
+
+    if (halt != null) {
+      if (!_imHalt) {
+        _lichtMitte = halt.$1.dx.round();
+        _lichtSeite = _seiteAmLicht();
+      }
+      _nebenLicht = halt.$2.kante;
+    } else if (_nebenLicht > 0) {
+      // Ein Lichtstoß beendet den Halt sofort, Grummel geht in 200 ms zurück.
+      _nebenLicht = session.animationenAus
+          ? 0
+          : max(0.0, _nebenLicht - dt / 0.2);
+    }
+    _imHalt = halt != null;
+  }
+
+  ({int links, int rechts}) get _ueberstand =>
+      grummelUeberstand(spriteRadius(_faktor), stufe, items: items);
+
+  /// So nah darf Grummels Mitte der Kreuzungsmitte auf [seite] kommen: 2 px
+  /// bleiben zwischen ihm und dem Fuß der Lichtglocke frei.
+  int _abstandZumLicht(int seite) {
+    final u = _ueberstand;
+    return nebelDelleBreite + 3 + (seite < 0 ? u.rechts : u.links);
+  }
+
+  /// Die Seite, auf der Grummel gerade ist. Passt er dort nicht ins Bild, die
+  /// andere.
+  int _seiteAmLicht() {
+    final v = visible(), u = _ueberstand;
+    bool passt(int seite) {
+      final x = _lichtMitte + seite * _abstandZumLicht(seite);
+      return x - u.links >= v.left && x + u.rechts + 1 <= v.right;
+    }
+
+    final seite = _grummelX!.round() < _lichtMitte ? -1 : 1;
+    return passt(seite) || !passt(-seite) ? seite : -seite;
   }
 
   @override
@@ -1105,10 +1147,22 @@ class FogComponent extends Component {
       ? nebelPhaseStatisch(_x01(x))
       : nebelPhaseAn(zyklusT, _x01(x), x, y);
 
+  /// Nebelphase am Pixel ([x], [y]) jetzt, für das Wölkchen (11.4).
+  NebelPhase phaseAn(int x, int y) => nebelPhasen[_phaseAn(x, y)];
+
   /// Rendert das Band neu, wenn sich ein Wert geändert hat.
   void _bandAktualisieren(int x0, int x1) {
     final statisch = animationenAus;
     final n = x1 - x0 + 1;
+    // Im Halt fragen Stau und Nebel im selben Bild danach.
+    if (_band != null &&
+        _bandX0 == x0 &&
+        _bandStatisch == statisch &&
+        _bandZyklusT == zyklusT &&
+        _bandPhasen.length == n * 4) {
+      return;
+    }
+    _bandZyklusT = zyklusT;
     final phasen = List<int>.filled(n * 4, 0);
     var gleich =
         _band != null &&
@@ -1167,6 +1221,132 @@ class FogComponent extends Component {
       );
   }
 
+  /// Füllung und Kante, im Halt mit [form]. Nur die Zeilen ab [ab] und über
+  /// [bis].
+  void _zeichneKante(
+    Canvas canvas,
+    int x0,
+    int x1,
+    double yEnd, {
+    NebelForm? form,
+    int? ab,
+    int? bis,
+  }) {
+    final g = Px(canvas);
+    final umriss = hex(nebelUmrissHex);
+    final linie = fogTop.round();
+    // Je eine Spalte mehr, für die Flanken am Rand.
+    final tops = [
+      for (var x = x0 - 1; x <= x1 + 1; x++)
+        form == null ? linie + _welle(x) : form.kante(x),
+    ];
+    bool drin(int y) => (ab == null || y >= ab) && (bis == null || y < bis);
+
+    // Füllung: opak, Kachelband unter der Kante.
+    final unten = bis?.toDouble() ?? yEnd;
+    for (var x = x0; x <= x1; x++) {
+      final oben = max(tops[x - x0 + 1] + 2, ab ?? -0x7fffffff);
+      final hoehe = unten - oben;
+      if (hoehe > 0) {
+        canvas.drawRect(
+          Rect.fromLTWH(x.toDouble(), oben.toDouble(), 1, hoehe),
+          _bandPaint!,
+        );
+      }
+    }
+    // Kantenzeilen (nur diese ändern sich in jedem Bild): 1 px Umriss
+    // `#4a2f1b`, darunter 2 px helle Kantenfarbe der Phase. An einer steilen
+    // Flanke läuft der Umriss bis zur tieferen Nachbarspalte hinunter.
+    for (var x = x0; x <= x1; x++) {
+      final i = x - x0 + 1, top = tops[i];
+      final flanke = form == null
+          ? top - 1
+          : max(top - 1, max(tops[i - 1], tops[i + 1]) - 2);
+      for (var y = top - 1; y <= flanke; y++) {
+        if (drin(y)) g.px(x, y, umriss);
+      }
+      for (var y = max(top, flanke + 1); y < top + 2; y++) {
+        if (drin(y)) g.px(x, y, nebelPhasen[_phaseAn(x, y)].kante);
+      }
+    }
+    g.flush();
+
+    if (form == null || !form.steht) return;
+    for (final (dx, dy) in nebelStauWirbel) {
+      final wx = form.mitte + dx, wy = form.linie + dy;
+      final farbe = nebelPhasen[_phaseAn(wx, wy)].wirbel;
+      for (var y = wy; y < wy + 2; y++) {
+        if (!drin(y)) continue;
+        for (var x = max(x0, wx); x <= min(x1, wx + 1); x++) {
+          g.px(x, y, farbe);
+        }
+      }
+    }
+    g.flush();
+  }
+
+  /// Aufsteigende Nebelfetzen in der Kantenfarbe.
+  void _zeichneFetzen(Px g, int x0, int x1) {
+    for (var i = 0; i < 6; i++) {
+      final ph = (t * 0.35 + i * 0.17) % 1;
+      if (ph > 0.85) continue;
+      final wx =
+          x0 + hash2(i, 21) % max<int>(1, x1 - x0) + (sin(t + i) * 4).round();
+      final wy = (fogTop - 4 - ph * 26).round();
+      final c = nebelPhasen[_phaseAn(wx, wy)].kante;
+      g.rect(wx, wy, 3, 2, c);
+      g.px(wx + 1, wy - 1, c);
+    }
+  }
+
+  /// Alles über der Haltelinie, solange eine Laterne den Nebel hält: Stau,
+  /// Fetzen und Grummel. Liegt unter der Figur (LA-34, `NebelStauComponent`).
+  void zeichneStau(Canvas canvas) {
+    final f = form;
+    if (f == null) return;
+    final v = visible();
+    if (f.linie - 30 > v.bottom) return;
+    final x0 = v.left.floor() - 1, x1 = v.right.ceil() + 1;
+    _bandAktualisieren(x0, x1);
+    // Die Fetzen steigen hinter dem Stau auf.
+    final g = Px(canvas);
+    _zeichneFetzen(g, x0, x1);
+    g.flush();
+    _zeichneKante(canvas, x0, x1, v.bottom + 4, form: f, bis: f.linie);
+    if (session.versteck.wegVonDerKante) return;
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTRB(x0 - 40, 0, x1 + 40, f.linie.toDouble()),
+        doAntiAlias: false,
+      );
+    _zeichneGrummel(canvas, g, f);
+    g.flush();
+    canvas.restore();
+  }
+
+  /// Mitte von Grummel an der Kante, ohne Abtauchen. Im Halt sitzt er neben
+  /// dem Licht auf der gestauten Kante. Der Weg dorthin ist gerade.
+  (int, int) get _grummelOrt {
+    final x = (_grummelX ?? layout.width / 2).round();
+    final y = fogTop.round() + 1;
+    if (_nebenLicht == 0) return (x, y);
+    final abstand = max(
+      _abstandZumLicht(_lichtSeite),
+      _lichtSeite * (x - _lichtMitte),
+    );
+    final ziel = _lichtMitte + _lichtSeite * abstand;
+    return (
+      x + ((ziel - x) * _nebenLicht).round(),
+      y + (nebelVersatz(abstand) * _nebenLicht).round(),
+    );
+  }
+
+  /// Ist ein Stück von Grummel an der Kante im Bild? Bis zu 8 px ragt die
+  /// Mütze über ihn hinaus.
+  bool get grummelImBild =>
+      _grummelOrt.$2 - spriteRadius(_faktor) - 8 < visible().bottom;
+
   @override
   void render(Canvas canvas) {
     final v = visible();
@@ -1175,41 +1355,10 @@ class FogComponent extends Component {
     final g = Px(canvas);
     final x0 = v.left.floor() - 1, x1 = v.right.ceil() + 1;
     final yEnd = v.bottom + 4;
-    final umriss = hex(nebelUmrissHex);
+    final f = form;
 
     _bandAktualisieren(x0, x1);
-
-    // Füllung: opak, Kachelband unter der welligen Kante.
-    final tops = <int, int>{};
-    for (var x = x0; x <= x1; x++) {
-      // Wolkenkante: Summe zweier Sinus, ± 5 px, nichts Spitzes (F24).
-      final wave = (sin((x + t * 7) / 9) * 3.5 + sin((x - t * 4) / 5) * 1.5)
-          .round();
-      final top = top0.round() + wave;
-      tops[x] = top;
-      final hoehe = yEnd - (top + 2);
-      if (hoehe > 0) {
-        canvas.drawRect(
-          Rect.fromLTWH(
-            x.toDouble(),
-            (top + 2).toDouble(),
-            1,
-            hoehe.toDouble(),
-          ),
-          _bandPaint!,
-        );
-      }
-    }
-    // Kantenzeilen (nur diese ändern sich in jedem Bild): 1 px Umriss
-    // `#4a2f1b`, darunter 2 px helle Kantenfarbe der Phase.
-    for (var x = x0; x <= x1; x++) {
-      final top = tops[x]!;
-      g.px(x, top - 1, umriss);
-      for (var d = 0; d < 2; d++) {
-        g.px(x, top + d, nebelPhasen[_phaseAn(x, top + d)].kante);
-      }
-    }
-    g.flush();
+    _zeichneKante(canvas, x0, x1, yEnd, form: f, ab: f?.linie);
 
     // Wirbel: 7 weiche Blöcke aus 2 × 2 px in der helleren Wirbel-Farbe.
     for (var i = 0; i < 7; i++) {
@@ -1236,17 +1385,7 @@ class FogComponent extends Component {
         }
       }
     }
-    // aufsteigende Nebelfetzen in der Kantenfarbe
-    for (var i = 0; i < 6; i++) {
-      final ph = (t * 0.35 + i * 0.17) % 1;
-      if (ph > 0.85) continue;
-      final wx =
-          x0 + hash2(i, 21) % max<int>(1, x1 - x0) + (sin(t + i) * 4).round();
-      final wy = (top0 - 4 - ph * 26).round();
-      final c = nebelPhasen[_phaseAn(wx, wy)].kante;
-      g.rect(wx, wy, 3, 2, c);
-      g.px(wx + 1, wy - 1, c);
-    }
+    if (f == null) _zeichneFetzen(g, x0, x1);
     // 14 Funkel-Kreuze (3 px), wechseln alle 600 ms (stehen bei
     // „Animationen entfernen“).
     final schritt = (zyklusT / 0.6).floor();
@@ -1265,11 +1404,41 @@ class FogComponent extends Component {
       g.px(sx, sy + 1, c);
     }
 
-    // Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
-    final gx = (_grummelX ?? layout.width / 2).round();
-    final gy = top0.round() + 1;
+    g.flush();
+    if (session.versteck.wegVonDerKante) return;
+    if (f == null) {
+      _zeichneGrummel(canvas, g, f);
+      g.flush();
+      return;
+    }
+    // Im Halt ist er schon im Stau gezeichnet. Hier fehlt, was unter der
+    // Haltelinie liegt, bei kleinem Radius ist da nur Nebel.
+    final (_, kante) = _grummelOrt;
+    if (_saumAb(kante) <= f.linie && items.isEmpty) return;
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTRB(x0 - 40, f.linie.toDouble(), x1 + 40, yEnd + 40),
+        doAntiAlias: false,
+      );
+    _zeichneGrummel(canvas, g, f);
+    g.flush();
+    canvas.restore();
+  }
+
+  /// Ab dieser Zeile liegt der Nebel vor Grummel, dessen Mitte ohne Abtauchen
+  /// in Zeile [kante] ist.
+  int _saumAb(int kante) => kante + max<int>(2, spriteRadius(_faktor) - 6);
+
+  /// Grummel taucht aus dem Nebel auf. Schläft, bis das Kind losläuft.
+  void _zeichneGrummel(Canvas canvas, Px g, NebelForm? f) {
+    final (gx, kante) = _grummelOrt;
+    // Ins Versteck taucht er 6 px tief ab, der Nebel vor ihm bleibt stehen.
+    final versteck = session.versteck;
+    final gy = versteck.tauchtAb
+        ? kante + (6 * versteck.ms / VersteckStand.tauchMs).round()
+        : kante;
     final rr = spriteRadius(_faktor);
-    final nebelHier = nebelPhasen[_phaseAn(gx, gy)];
     drawGrummelStufe(
       g,
       gx,
@@ -1279,7 +1448,7 @@ class FogComponent extends Component {
       t,
       sleeping: !session.started,
       begleiter: begleiter,
-      nebel: nebelHier.fuellung,
+      nebel: (x, y) => phaseAn(x, y).fuellung,
       items: items,
     );
     if (!session.started) {
@@ -1300,15 +1469,11 @@ class FogComponent extends Component {
         sparkle(g, sx, sy, k.isEven);
       }
     }
-    // Der Nebel vor Grummels Saum: er löst sich darin auf.
-    g.rect(
-      gx - rr - 6,
-      gy + max(2, rr - 6),
-      2 * rr + 13,
-      12,
-      nebelHier.fuellung,
-    );
+    // Der Nebel vor Grummels Saum: er löst sich darin auf. Es ist derselbe
+    // Nebel wie daneben, über der Kante ist keiner.
     g.flush();
+    final sx = gx - rr - 6, sy = _saumAb(kante);
+    _zeichneKante(canvas, sx, sx + 2 * rr + 12, sy + 12.0, form: f, ab: sy);
   }
 }
 

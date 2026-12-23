@@ -60,6 +60,9 @@ void main() {
             expect(p.crystals, alt.crystals);
             expect(p.route, alt.route);
             expect(p.sternchen, alt.sternchen);
+            expect(p.schaefchen, alt.schaefchen);
+            expect(p.versteck, alt.versteck);
+            expect(p.laternen, alt.laternen);
             expect(p.puzzleTypes, alt.puzzleTypes);
             expect(p.puzzleSeconds, neu);
             final erwartet =
@@ -112,6 +115,9 @@ void main() {
             expect(nach.crystals, vor.crystals, reason: 'Seed $seed');
             expect(nach.route, vor.route, reason: 'Seed $seed');
             expect(nach.sternchen, vor.sternchen, reason: 'Seed $seed');
+            expect(nach.schaefchen, vor.schaefchen, reason: 'Seed $seed');
+            expect(nach.versteck, vor.versteck, reason: 'Seed $seed');
+            expect(nach.laternen, vor.laternen, reason: 'Seed $seed');
             expect(
               game.session.fog.timeLimit,
               nach.timeLimit,
