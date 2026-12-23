@@ -22,6 +22,17 @@ void solange(bool Function() weiter, void Function() schritt) {
   expect(weiter(), isFalse, reason: 'nach $hoechstBilder Bildern kein Ende');
 }
 
+/// Wie [solange], für einen [schritt], auf den man warten muss.
+Future<void> solangeAsync(
+  bool Function() weiter,
+  Future<void> Function() schritt,
+) async {
+  for (var i = 0; i < hoechstBilder && weiter(); i++) {
+    await schritt();
+  }
+  expect(weiter(), isFalse, reason: 'nach $hoechstBilder Bildern kein Ende');
+}
+
 List<Direction> ausgaenge(Maze m, Cell c) => [
   for (final d in Direction.values)
     if (m.isOpen(c, d)) d,

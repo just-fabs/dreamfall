@@ -30,6 +30,7 @@ import 'helpers/laternen.dart';
 import 'helpers/schaefchen.dart';
 import 'helpers/spiel_bild.dart';
 import 'helpers/versteck.dart';
+import 'helpers/versteck_fund.dart' show solange, solangeAsync;
 
 class _Szene {
   _Szene(this.tester, this.g, this.key);
@@ -91,11 +92,12 @@ class _Szene {
   /// Stellt den Farbzyklus so, dass bei [x] die Phase nach [phase] endet und
   /// rechts davon noch [phase] ist.
   void farbgrenze(double x, int phase) {
-    while (nebel.phaseAn(x.round(), 0) != nebelPhasen[phase + 1] ||
-        nebel.phaseAn(x.round() + 20, 0) != nebelPhasen[phase]) {
-      nebel.zyklusT += 0.1;
-      expect(nebel.zyklusT, lessThan(200), reason: 'keine Farbgrenze');
-    }
+    solange(
+      () =>
+          nebel.phaseAn(x.round(), 0) != nebelPhasen[phase + 1] ||
+          nebel.phaseAn(x.round() + 20, 0) != nebelPhasen[phase],
+      () => nebel.zyklusT += 0.1,
+    );
   }
 
   /// Körper von Grummel links und rechts von [x] auf Höhe der Kante.
@@ -109,9 +111,7 @@ class _Szene {
     final v = s.plan.versteck!;
     final weg = s.plan.maze.shortestPath(v, s.plan.maze.torOben!);
     loeseRaetsel1(s);
-    while (!s.torOffen) {
-      s.update(0.016);
-    }
+    solange(() => !s.torOffen, () => s.update(0.016));
     s
       ..started = true
       ..versteck.beginne(abtauchen: false);
@@ -125,15 +125,13 @@ class _Szene {
 
   /// Läuft hin und wartet bis [ms] nach dem Finden.
   Future<void> finde(List<Cell> weg, double ms) async {
-    while (!s.versteck.gefunden) {
+    await solangeAsync(() => !s.versteck.gefunden, () async {
       if (!s.mover.isMoving) {
         s.steer(richtung(s.mover.cell, weg[weg.indexOf(s.mover.cell) - 1]));
       }
       await frames(1, 10);
-    }
-    while (s.versteck.fundMs < ms) {
-      await frames(1, 10);
-    }
+    });
+    await solangeAsync(() => s.versteck.fundMs < ms, () => frames(1, 10));
   }
 
   int zaehle(SpielBild b, Offset mitte, Size gross, Set<Color> farben) {
@@ -194,9 +192,7 @@ Future<(_Szene, Offset)> _halt(
   stelle(s, Cell(spalte, k.y + 2));
   await z.setzen();
   nebelAuf(s, k.y - 0.7);
-  while (!l.haeltNebel || l.haltMs < ms) {
-    await z.frames(1);
-  }
+  await solangeAsync(() => !l.haeltNebel || l.haltMs < ms, () => z.frames(1));
   expect(l.zustand, LaternenZustand.haelt);
   return (z, z.ort(k.x, k.y) + const Offset(0, 24));
 }
@@ -225,9 +221,10 @@ void main() {
     nebelAuf(s, s.mover.y - 1.4);
     await z.setzen();
     // Beide Z in der Ruhelage, eingeatmet.
-    while (s.herde.schlafMs % 2400 > 380 || s.herde.schlafMs % 1600 > 780) {
-      await z.frames(1);
-    }
+    await solangeAsync(
+      () => s.herde.schlafMs % 2400 > 380 || s.herde.schlafMs % 1600 > 780,
+      () => z.frames(1),
+    );
     expect(schaf.zustand, SchafZustand.schlaeft);
     final b = await z.bild();
     expect(z.sichtbar(b, schaf), greaterThan(0.95));
@@ -287,9 +284,10 @@ void main() {
     nebelAuf(s, s.plan.torUnten.y - 2.6);
     await z.setzen();
     insTor(s);
-    while (s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 800) {
-      await z.frames(1, 10);
-    }
+    await solangeAsync(
+      () => s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 800,
+      () => z.frames(1, 10),
+    );
     expect(s.schaefchenAbgegeben, 2);
     final b = await z.bild();
     final bett = z.g.layout.bettOrt!;
@@ -356,9 +354,10 @@ void main() {
     await z.setzen();
     final l = s.laternen.firstWhere((l) => l.laterne.kreuzung == s.mover.cell);
     nebelAuf(s, s.mover.y - 0.7);
-    while (!l.haeltNebel || l.haltMs < 700) {
-      await z.frames(1);
-    }
+    await solangeAsync(
+      () => !l.haeltNebel || l.haltMs < 700,
+      () => z.frames(1),
+    );
     expect(s.herde.kette, hasLength(2));
     await z.speichere(
       await z.bild(),
@@ -443,9 +442,10 @@ void main() {
     nebelAuf(s, s.plan.torUnten.y - 2.6);
     await z.setzen();
     insTor(s);
-    while (s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 1450) {
-      await z.frames(1, 10);
-    }
+    await solangeAsync(
+      () => s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 1450,
+      () => z.frames(1, 10),
+    );
     expect(s.schaefchenAbgegeben, 2);
     await z.frames(3);
     final sicht = z.g.camera.visibleWorldRect;

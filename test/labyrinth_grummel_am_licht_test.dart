@@ -23,6 +23,7 @@ import 'helpers/laternen.dart';
 import 'helpers/schaefchen.dart';
 import 'helpers/spiel_bild.dart';
 import 'helpers/versteck.dart';
+import 'helpers/versteck_fund.dart' show solange, solangeAsync;
 
 /// Grummel an der Nebelkante und neben dem Licht einer Laterne, dazu die
 /// Lichtglocke hinter Kette und Figur (Design-Spec 1.6).
@@ -110,9 +111,7 @@ class _Buehne {
       nebelAuf(s, kreuzung.y - 0.63);
       // Grummel ist bei der Figur angekommen.
       fog.update(5);
-      while (!l.haeltNebel) {
-        schritt(0.005);
-      }
+      solange(() => !l.haeltNebel, () => schritt(0.005));
     }
   }
 
@@ -323,10 +322,10 @@ void main() {
         expect(y, closeTo(-7 * anteil, 1), reason: '$wann $anteil');
       }
 
-      while (b.l.haltMs < 200) {
+      await solangeAsync(() => b.l.haltMs < 200, () async {
         await pruefe(b.l.haltMs / 200, 'hin');
         b.schritt(0.02);
-      }
+      });
       await pruefe(1, 'da');
       if (stoss) {
         b.s.fog.pushBack(b.s.fog.reihenzeit);
@@ -336,14 +335,14 @@ void main() {
           await pruefe(1 - i / 10, 'Lichtstoß');
         }
       } else {
-        while (b.l.haltRest > 0.301) {
+        await solangeAsync(() => b.l.haltRest > 0.301, () async {
           b.schritt(0.02);
           await pruefe(1, 'hält');
-        }
-        while (b.l.haeltNebel) {
+        });
+        await solangeAsync(() => b.l.haeltNebel, () async {
           await pruefe(max(0, 1 - (0.3 - b.l.haltRest) / 0.2), 'zurück');
           b.schritt(0.02);
-        }
+        });
       }
       b.schritt(0.02);
       await pruefe(0, 'danach');
@@ -357,10 +356,10 @@ void main() {
     final (x, y) = await b.mitte();
     expect((x - b.cx).abs(), 36);
     expect(y, b.linie + 1 - 7);
-    while (b.l.haeltNebel) {
+    await solangeAsync(() => b.l.haeltNebel, () async {
       expect(await b.mitte(), (x, y));
       b.schritt(0.1);
-    }
+    });
     final (x2, y2) = await b.mitte();
     expect((x2, y2), (alt, b.linie + 1));
   });
@@ -526,9 +525,10 @@ void main() {
         (l) => l.laterne.kreuzung == s.mover.cell,
       );
       nebelAuf(s, s.mover.y - 0.7);
-      while (!l.haeltNebel || l.haltMs < 700) {
-        await frames(1);
-      }
+      await solangeAsync(
+        () => !l.haeltNebel || l.haltMs < 700,
+        () => frames(1),
+      );
       expect(s.herde.kette, hasLength(2));
 
       final b = await SpielBild.von(tester, g, key);
