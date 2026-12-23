@@ -35,6 +35,7 @@ class Seitengang {
     required this.abstand,
     required this.wandUnten,
     required this.hinterKristall2,
+    required this.nebenKristall,
   });
 
   final Cell ende;
@@ -52,7 +53,22 @@ class Seitengang {
   /// Nur über Kristall 2 zu erreichen: Für das Versteck zu spät, weil Grummel
   /// zurückkehrt, sobald Rätsel 2 aufgeht.
   final bool hinterKristall2;
+
+  /// Das einzige offene Nachbarfeld ist ein Kristall: Ein Schäfchen wachte
+  /// ohne Umweg auf.
+  final bool nebenKristall;
 }
+
+/// Die Zelle direkt über dem Schäfchen-Bett: links neben der Zelle über dem
+/// Tor, am linken Rand rechts daneben.
+Cell ueberDemBett(LevelPlan plan) {
+  final tor = plan.maze.torOben!;
+  return Cell(tor.x > 0 ? tor.x - 1 : 1, tor.y);
+}
+
+/// Der Weg vom Start zu [c] führt durch die Tür, dort endet das Level.
+bool hinterDerTuer(LevelPlan plan, Cell c) =>
+    plan.maze.shortestPath(plan.maze.start, c).contains(plan.maze.exit);
 
 /// Alles, was ein Level für die Aufgaben hergibt.
 class AufgabenPlaetze {
@@ -63,13 +79,13 @@ class AufgabenPlaetze {
     for (final ende in LevelPlan.geeigneteSackgassen(maze, plan.crystals)) {
       final s = _seitengang(ende);
       if (s == null || s.tiefe > 3 || s.abstand > 2) continue;
-      if (!belegt.contains(ende)) frei.add(s);
+      if (!belegt.contains(ende) && ende != ueberDemBett(plan)) frei.add(s);
     }
     for (var y = 2; y < maze.height; y++) {
       if (y == plan.torReihe) continue;
       for (var x = 0; x < maze.width; x++) {
         final c = Cell(x, y);
-        if (c == maze.exit || plan.crystals.contains(c)) continue;
+        if (plan.crystals.contains(c) || hinterDerTuer(plan, c)) continue;
         if (oeffnungen(maze, c) >= 3 && abstandZumWeg[c]! <= 2) {
           kreuzungen.add(c);
         }
@@ -80,7 +96,7 @@ class AufgabenPlaetze {
   final LevelPlan plan;
   late final Map<Cell, int> abstandZumWeg;
 
-  /// Geeignete Seitengänge ohne die mit Sternchen.
+  /// Geeignete Seitengänge ohne die mit Sternchen und ohne den über dem Bett.
   final List<Seitengang> frei = [];
 
   /// Kreuzungen, die für eine Laterne in Frage kommen (11.3), ohne die
@@ -92,8 +108,15 @@ class AufgabenPlaetze {
       if (plan.imUnterenRaum(g.ende) == unten) g,
   ];
 
-  List<Seitengang> get freiUnten => raum(frei, unten: true);
   List<Seitengang> get freiOben => raum(frei, unten: false);
+
+  /// Davon die, in denen ein Schäfchen schlafen darf.
+  late final List<Seitengang> schlaf = [
+    for (final g in frei)
+      if (!g.nebenKristall) g,
+  ];
+  List<Seitengang> get schlafUnten => raum(schlaf, unten: true);
+  List<Seitengang> get schlafOben => raum(schlaf, unten: false);
 
   Seitengang? _seitengang(Cell ende) {
     final maze = plan.maze;
@@ -118,6 +141,11 @@ class AufgabenPlaetze {
           hinterKristall2: maze
               .shortestPath(maze.start, ende)
               .contains(plan.crystals.last),
+          nebenKristall: Direction.values.any(
+            (d) =>
+                maze.isOpen(ende, d) &&
+                plan.crystals.contains(maze.neighbor(ende, d)),
+          ),
         );
       }
     }

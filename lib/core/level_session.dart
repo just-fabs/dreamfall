@@ -573,9 +573,9 @@ class LevelSession {
     if (platz != null && !versteck.gefunden && unterNebel(platz)) {
       versteck.beende();
     }
-    // Im Rätsel stehen ihre Uhren, vor dem Nebel weichen sie trotzdem.
+    // Vor dem Nebel weichen sie auch im Rätsel, alle anderen Uhren stehen da.
     herde.aufstellen(
-      imRaetsel ? 0 : dt * 1000,
+      dt * 1000,
       warten: activePuzzle != null,
       ruhig: animationenAus,
     );

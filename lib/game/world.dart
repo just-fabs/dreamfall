@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'dart:ui';
 
 import 'package:dreamfall/audio/sfx.dart';
+import 'package:dreamfall/core/aufgaben_plaetze.dart' show zelleUeberDemBett;
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/game/world_tiles.dart';
 import 'package:dreamfall/maze/maze.dart';
@@ -104,14 +105,18 @@ class WorldLayout {
   }
 
   /// Das Bett steht rechts vom Tor, weil links kein Platz ist.
-  bool get bettRechts => torKachel?.$2 == 1;
+  bool get bettRechts {
+    final c = zelleUeberDemBett(maze);
+    return c != null && c.x > maze.torOben!.x;
+  }
 
   /// Obere linke Ecke des Schäfchen-Betts in Welt-Pixeln, `null` ohne Tor. Es
   /// liegt mittig auf der Wandkachel neben dem Pfosten.
   Offset? get bettOrt {
-    final t = torKachel;
-    if (t == null) return null;
-    return Offset(tileX(t.$2 + (bettRechts ? 2 : -2)) - 1, tileY(t.$1));
+    final c = zelleUeberDemBett(maze);
+    if (c == null) return null;
+    final (zeile, spalte) = cellTile(c);
+    return Offset(tileX(spalte) - 1, tileY(zeile + 1));
   }
 }
 

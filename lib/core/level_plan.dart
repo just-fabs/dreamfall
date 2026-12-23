@@ -311,6 +311,7 @@ class LevelPlan {
       route: chosen.route,
       sackgassen: geeigneteSackgassen(chosen.maze, chosen.order),
       sternchen: sternchen,
+      vorDerTuer: _erreichbarOhneAusgang(chosen.maze),
     );
 
     return LevelPlan._(

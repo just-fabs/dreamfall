@@ -171,8 +171,8 @@ void main() {
     });
   }
 
-  testWidgets('„Zum Start“ und wieder hinein: gleicher erster Seed, alle '
-      'Plätze wie vorher', (tester) async {
+  testWidgets('Gleicher erster Seed gibt dasselbe Level, auch in einem neuen '
+      'Spiel nach „Zum Start“', (tester) async {
     Sfx.out = SilentAudio();
     rig.setView(tester);
     // Mit diesem ersten Seed zieht Level 4 neu.

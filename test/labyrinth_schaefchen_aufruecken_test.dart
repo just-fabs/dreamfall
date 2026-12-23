@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/core/schaefchen_stand.dart';
 import 'package:dreamfall/core/spur_verlauf.dart';
@@ -28,6 +29,36 @@ LevelSession _senkrecht({bool ruhig = false, int welche = 0}) {
   final s = LevelSession(plan)..animationenAus = ruhig;
   haengeSenkrecht(s, unten);
   return s;
+}
+
+/// Zwei Schäfchen folgen, die Figur hat eben Kristall 1 erreicht, sein Rätsel
+/// ist offen.
+LevelSession _amKristall1(LevelPlan plan, {required bool ruhig}) {
+  final s = LevelSession(plan)..animationenAus = ruhig;
+  weckeAlle(s);
+  for (var i = 0; i < 5000 && s.activePuzzle == null; i++) {
+    wischeNach(s, plan.crystals.first);
+    s.fog.elapsed = 0;
+    s.update(0.016);
+  }
+  expect(s.activePuzzle, plan.crystals.first);
+  expect(s.herde.kette, hasLength(2));
+  return s;
+}
+
+/// Level und Seeds, in denen die Kette an Kristall 1 um eine Ecke hängt. In
+/// Level 7 ist das selten.
+const _eckSeeds = [
+  (7, [31, 189, 385, 394]),
+  (10, [20, 21, 30, 35]),
+  (13, [11, 22, 25, 26]),
+];
+
+/// Das hintere Schäfchen steht tiefer als die Figur und um eine Ecke, dort
+/// springt sein Ziel, wenn der Nebel kommt.
+bool _umDieEcke(LevelSession s) {
+  final k = s.herde.kette.last.ort;
+  return k.y < s.mover.y - 0.9 && (k.x - s.mover.x).abs() * 32 > 6;
 }
 
 /// Abstände der Schäfchen zur stehenden Figur in px, gerade nach unten.
@@ -273,6 +304,74 @@ void main() {
       }
     }
     expect(_tief(s)[1], lessThan(22));
+  });
+
+  for (final (ms, ruhig) in [(16, false), (100, false), (16, true)]) {
+    test('LA-78: Im Rätsel an Kristall 1 rückt die Kette auch um eine Ecke '
+        'auf: nach höchstens 300 ms sind wieder 4 px frei, $ms ms je Bild'
+        '${ruhig ? ', „Animationen entfernen“' : ''}', () {
+      for (final (level, seeds) in _eckSeeds) {
+        for (final seed in seeds) {
+          final plan = LevelPlan.generate(level: level, seed: seed);
+          expect(freieSchafe(plan, 2), isTrue, reason: 'Vorbedingung');
+          final s = _amKristall1(plan, ruhig: ruhig);
+          expect(_umDieEcke(s), isTrue, reason: 'Vorbedingung');
+          var spruenge = 0;
+          final layout = WorldLayout(plan.maze);
+          final wo = 'Level $level, Seed ${plan.seed}';
+          nebelAuf(s, s.mover.y - 2);
+          final gang = [for (final k in s.herde.kette) k.gangMs];
+          final schlaf = s.herde.schlafMs;
+          final knapp = [0, 0];
+          for (var i = 0; i < 20000; i++) {
+            final alt = [for (final k in s.herde.kette) k.ort];
+            s.update(ms / 1000);
+            if (s.status != LevelStatus.playing) break;
+            // Der kleinste Abstand zur Figur sind 4 px.
+            final vorn = s.herde.verlauf.hinter(Schafherde.figurLuecke)!;
+            final platz = (vorn.y - s.fog.edge) * 32 > 4 - 1e-6;
+            for (final (n, k) in s.herde.kette.indexed) {
+              final frei = !platz || _frei(s, k) > 4 - 1e-6;
+              knapp[n] = frei ? 0 : knapp[n] + ms;
+              if (!frei || abstandPx(k.ort, alt[n]) > 2) spruenge++;
+              expect(
+                knapp[n],
+                lessThanOrEqualTo(ruhig ? 0 : 300),
+                reason: '$wo, Schäfchen $n, Bild $i: ${_frei(s, k)} px',
+              );
+              expect(aufBoden(layout, k.ort), isTrue, reason: wo);
+              // Es gleitet, Beine, Atem und Schwänzchen stehen.
+              expect((k.laeuft, k.gangMs), (false, gang[n]), reason: wo);
+            }
+            expect(s.herde.schlafMs, schlaf);
+          }
+          expect(s.status, LevelStatus.caught, reason: wo);
+          expect(spruenge, greaterThan(0), reason: '$wo: um die Ecke');
+        }
+      }
+    });
+  }
+
+  test('LA-78: Pause mitten im Aufrücken im Rätsel: Nichts bewegt sich, '
+      'danach geht es weiter', () {
+    final s = _senkrecht();
+    _nebelUnter(s, 60);
+    s.activePuzzle = s.plan.crystals.first;
+    s.update(0.016);
+    _nebelUnter(s, 30);
+    s.update(0.1);
+    final mitten = _tief(s);
+    expect(mitten[1], inExclusiveRange(27, 46), reason: 'noch unterwegs');
+    s.paused = true;
+    for (var i = 0; i < 50; i++) {
+      s.update(0.016);
+    }
+    expect(_tief(s), mitten);
+    s.paused = false;
+    s
+      ..update(0.1)
+      ..update(0.1);
+    expect(_frei(s, s.herde.kette[1]), closeTo(4, 1e-6));
   });
 
   test('LA-34: An einer Laterne zählt für die Schäfchen die Haltelinie, nicht '

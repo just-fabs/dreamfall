@@ -12,6 +12,7 @@ import 'package:dreamfall/core/setup.dart';
 import 'package:dreamfall/game/dreamfall_game.dart';
 import 'package:dreamfall/game/schaefchen.dart';
 import 'package:dreamfall/main.dart';
+import 'package:dreamfall/maze/maze.dart';
 import 'package:dreamfall/pixel/bett_sprite.dart';
 import 'package:dreamfall/pixel/px.dart';
 import 'package:dreamfall/pixel/schaf_sprite.dart';
@@ -129,6 +130,7 @@ Future<_Szene> _starte(
   WidgetTester tester,
   int level, {
   bool Function(int spalte, int letzte)? tor,
+  bool wegAmBettVorbei = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 3;
@@ -153,7 +155,12 @@ Future<_Szene> _starte(
         .game!;
     final szene = _Szene(tester, g, key);
     await szene.frames(10);
-    final l = g.layout;
+    final l = g.layout, m = g.session.plan.maze;
+    // Sonst liefe die Figur nach dem Tor über das Bett und verdeckte es.
+    if (wegAmBettVorbei &&
+        m.isOpen(m.torOben!, l.bettRechts ? Direction.right : Direction.left)) {
+      continue;
+    }
     if (freieSchafe(g.session.plan, level < 7 ? 1 : 2) &&
         (tor?.call(l.torKachel!.$2, l.cols - 2) ?? true)) {
       return szene;
@@ -264,7 +271,12 @@ void main() {
     });
 
     testWidgets('Schäfchen im Bett: $tag', (tester) async {
-      final z = await _starte(tester, level, tor: (c, letzte) => c > 1);
+      final z = await _starte(
+        tester,
+        level,
+        tor: (c, letzte) => c > 1,
+        wegAmBettVorbei: true,
+      );
       await z.vorsTor();
       await z.abgabe(1800);
       final b = await z.bild();

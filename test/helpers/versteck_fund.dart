@@ -1,12 +1,26 @@
 import 'package:dreamfall/core/level_plan.dart';
 import 'package:dreamfall/core/level_session.dart';
 import 'package:dreamfall/maze/maze.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'laternen.dart' show stelle;
 import 'schaefchen.dart';
 import 'versteck.dart';
 
 /// Hilfen für die Tests, in denen das Kind Grummel findet (UX-Spec 11.4).
+
+/// So viele Bilder darf eine Schleife höchstens brauchen, auch die längste
+/// Phase (1700 ms) ist nach gut 100 vorbei.
+const hoechstBilder = 1000;
+
+/// Ruft [schritt], solange [weiter] gilt. Endet das nicht, wird der Test rot
+/// statt zu hängen.
+void solange(bool Function() weiter, void Function() schritt) {
+  for (var i = 0; i < hoechstBilder && weiter(); i++) {
+    schritt();
+  }
+  expect(weiter(), isFalse, reason: 'nach $hoechstBilder Bildern kein Ende');
+}
 
 List<Direction> ausgaenge(Maze m, Cell c) => [
   for (final d in Direction.values)
@@ -53,9 +67,7 @@ LevelSession versteckt(LevelPlan p, {bool ruhig = false}) {
   final s = LevelSession(p, animationenAus: ruhig);
   kommVorsTor(s, anzahl: 0);
   insTor(s);
-  while (!s.versteck.aktiv) {
-    bild(s, 0.016);
-  }
+  solange(() => !s.versteck.aktiv, () => bild(s, 0.016));
   return s;
 }
 

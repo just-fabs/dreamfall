@@ -1,6 +1,7 @@
 import 'package:dreamfall/core/aufgaben_plaetze.dart'
     show Laterne, laternenErlaubt;
 import 'package:dreamfall/core/level_plan.dart';
+import 'package:dreamfall/core/level_wahl.dart';
 import 'package:dreamfall/game/world.dart';
 import 'package:dreamfall/maze/maze.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,34 @@ void _jeder(void Function(LevelPlan p, String wo) pruefe) {
   }
 }
 
+/// Die Pläne, die das Spiel nimmt.
+final _gewaehlt = <LevelPlan>[
+  for (var level = 1; level <= 16; level++)
+    for (var s = 0; s < _seeds; s++) _wahl(level, messSeed(s)),
+];
+
+LevelPlan _wahl(int level, int seed) => waehleLevelPlan(
+  ersterSeed: seed,
+  erzeuge: (s) => LevelPlan.generate(level: level, seed: s),
+);
+
+/// Dinge in [p] an Plätzen, an denen sie nicht funktionieren.
+({bool versteck, int amBett, int hinterTuer, int amKristall}) _falsch(
+  LevelPlan p,
+) => (
+  versteck: p.versteck == ueberDemBett(p),
+  amBett: p.schaefchen.where((c) => c == ueberDemBett(p)).length,
+  hinterTuer: p.laternen.where((l) => hinterDerTuer(p, l.kreuzung)).length,
+  amKristall: p.schaefchen
+      .where(
+        (c) => Direction.values.any(
+          (d) =>
+              p.maze.isOpen(c, d) && p.crystals.contains(p.maze.neighbor(c, d)),
+        ),
+      )
+      .length,
+);
+
 bool _versteckErlaubt(Seitengang g) =>
     g.abstand == 0 && g.wandUnten && !g.hinterKristall2;
 
@@ -40,7 +69,7 @@ void main() {
     _jeder((p, wo) {
       final a = AufgabenPlaetze(p);
       final breit = p.maze.width >= 4;
-      final vorrat = a.freiUnten.length + (breit ? a.freiOben.length : 0);
+      final vorrat = a.schlafUnten.length + (breit ? a.schlafOben.length : 0);
       final soll = sollSchaefchen(p.level);
       expect(
         p.schaefchen,
@@ -48,7 +77,7 @@ void main() {
         reason: wo,
       );
       expect(p.schaefchen.toSet(), hasLength(p.schaefchen.length), reason: wo);
-      final frei = {for (final g in a.frei) g.ende: g};
+      final frei = {for (final g in a.schlaf) g.ende: g};
       for (final c in p.schaefchen) {
         expect(frei[c], isNotNull, reason: '$wo: $c ist kein Seitengang');
         expect(frei[c]!.tiefe, inInclusiveRange(1, 3), reason: wo);
@@ -69,6 +98,72 @@ void main() {
     });
   });
 
+  test('Die Zelle über dem Bett liegt wirklich direkt über dem gezeichneten '
+      'Bett', () {
+    final seiten = <bool>{};
+    _jeder((p, wo) {
+      final l = WorldLayout(p.maze), bett = l.bettOrt!;
+      final (r, c) = l.cellTile(ueberDemBett(p));
+      expect((bett.dx + 1, bett.dy), (l.tileX(c), l.tileY(r + 1)), reason: wo);
+      expect(l.isFloor(r + 1, c), isFalse, reason: wo);
+      expect(l.bettRechts, p.maze.torOben!.x == 0, reason: wo);
+      seiten.add(l.bettRechts);
+    });
+    expect(seiten, {true, false});
+  });
+
+  test('LA-40, LA-01: Über dem Bett liegen nie Versteck oder Schäfchen', () {
+    for (final p in _gewaehlt) {
+      final f = _falsch(p), wo = 'Level ${p.level} Seed ${p.seed}';
+      expect((f.versteck, f.amBett), (false, 0), reason: wo);
+    }
+    for (final p in [
+      LevelPlan.generate(level: 4, seed: 270001),
+      _wahl(4, 270001),
+    ]) {
+      expect(_falsch(p).versteck, isFalse, reason: 'Seed ${p.seed}');
+    }
+  });
+
+  test('LA-20: Keine Laterne liegt hinter der Tür', () {
+    for (final p in _gewaehlt) {
+      final wo = 'Level ${p.level} Seed ${p.seed}';
+      expect(_falsch(p).hinterTuer, 0, reason: wo);
+    }
+    for (final p in [
+      LevelPlan.generate(level: 11, seed: 368417),
+      _wahl(11, 368417),
+    ]) {
+      expect(_falsch(p).hinterTuer, 0, reason: 'Seed ${p.seed}');
+      expect(p.laternen, hasLength(2));
+    }
+  });
+
+  test('LA-04: Kein Schäfchen schläft direkt hinter einem Kristall', () {
+    for (final p in _gewaehlt) {
+      final wo = 'Level ${p.level} Seed ${p.seed}';
+      expect(_falsch(p).amKristall, 0, reason: wo);
+    }
+  });
+
+  test('Nach der Seed-Wahl: Zahl der Dinge an falschen Plätzen', () {
+    var versteck = 0, amBett = 0, hinterTuer = 0, amKristall = 0;
+    for (final p in _gewaehlt) {
+      final f = _falsch(p);
+      if (f.versteck) versteck++;
+      amBett += f.amBett;
+      hinterTuer += f.hinterTuer;
+      amKristall += f.amKristall;
+    }
+    // ignore: avoid_print
+    print(
+      'Von ${_gewaehlt.length} Leveln: Verstecke über dem Bett $versteck, '
+      'Schäfchen über dem Bett $amBett, Laternen hinter der Tür $hinterTuer, '
+      'Schäfchen direkt hinter einem Kristall $amKristall',
+    );
+    expect((versteck, amBett, hinterTuer, amKristall), (0, 0, 0, 0));
+  });
+
   test('Schäfchen liegen mindestens 2 Felder vom Start', () {
     _jeder((p, wo) {
       final abstand = p.maze.distancesFrom(p.maze.start);
@@ -82,7 +177,7 @@ void main() {
     var gezaehlt = 0;
     _jeder((p, wo) {
       if (sollSchaefchen(p.level) < 2) return;
-      final unten = AufgabenPlaetze(p).freiUnten.length;
+      final unten = AufgabenPlaetze(p).schlafUnten.length;
       final ist = p.schaefchen.where(p.imUnterenRaum).length;
       expect(ist, unten >= 2 ? 2 : unten, reason: wo);
       if (unten >= 2) gezaehlt++;
@@ -95,7 +190,7 @@ void main() {
     _jeder((p, wo) {
       final oben = p.schaefchen.where((c) => !p.imUnterenRaum(c)).toSet();
       if (oben.isEmpty) return;
-      final gaenge = AufgabenPlaetze(p).freiOben;
+      final gaenge = AufgabenPlaetze(p).schlafOben;
       final andere = {
         for (final g in gaenge)
           if (!_versteckErlaubt(g)) g.ende,

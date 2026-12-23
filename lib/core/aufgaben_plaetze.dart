@@ -76,9 +76,17 @@ const _maxNebenWeg = 2;
 /// Kleinster Abstand zweier Laternen in Zellreihen.
 const _laternenAbstand = 3;
 
+/// Die Zelle direkt über dem Schäfchen-Bett, `null` ohne Tor. Das Bett liegt
+/// auf der Wandkachel darunter: links neben dem Tor, am linken Rand rechts.
+Cell? zelleUeberDemBett(Maze maze) {
+  final tor = maze.torOben;
+  return tor == null ? null : Cell(tor.x == 0 ? 1 : tor.x - 1, tor.y);
+}
+
 /// Wählt die Plätze, in der Reihenfolge Schäfchen, Versteck, Laternen.
 /// [sackgassen] sind die geeigneten Sackgassen, [sternchen] die davon schon
-/// belegten. Gleicher [seed] ergibt gleiche Plätze.
+/// belegten, [vorDerTuer] alle Zellen, die ohne die Tür zu erreichen sind.
+/// Gleicher [seed] ergibt gleiche Plätze.
 AufgabenPlaetze platziereAufgaben({
   required int level,
   required int seed,
@@ -87,11 +95,21 @@ AufgabenPlaetze platziereAufgaben({
   required List<Cell> route,
   required List<Cell> sackgassen,
   required List<Cell> sternchen,
+  required Set<Cell> vorDerTuer,
 }) {
   final abstand = _abstaendeZumWeg(maze, route);
+  // Schäfchen im Bett verdeckten, was direkt darüber liegt.
+  final ueberDemBett = zelleUeberDemBett(maze);
   final gaenge = [
     for (final ende in sackgassen)
-      if (!sternchen.contains(ende)) ?_seitengang(maze, ende, abstand),
+      if (!sternchen.contains(ende) && ende != ueberDemBett)
+        ?_seitengang(maze, ende, abstand),
+  ];
+  // Direkt hinter einem Kristall wachte ein Schäfchen ohne Umweg auf, in dem
+  // Bild, in dem das Rätsel aufgeht.
+  final schlafgaenge = [
+    for (final g in gaenge)
+      if (!crystals.contains(g.nachbar)) g,
   ];
   bool unten(Cell c) => c.y <= maze.torReihe!;
   // Grummel muss vor Rätsel 2 zu finden sein und braucht eine Wand unter
@@ -106,18 +124,18 @@ AufgabenPlaetze platziereAufgaben({
   final schaefchen = _waehleSchaefchen(
     schaefchenSoll(level),
     unten: [
-      for (final g in gaenge)
+      for (final g in schlafgaenge)
         if (unten(g.ende)) g.ende,
     ],
     // In Breite 3 liegt das Schäfchen nur im unteren Raum.
     obenOhneVersteck: [
       if (maze.width >= 4)
-        for (final g in gaenge)
+        for (final g in schlafgaenge)
           if (!unten(g.ende) && !taugtAlsVersteck(g)) g.ende,
     ],
     obenVersteck: [
       if (maze.width >= 4)
-        for (final g in gaenge)
+        for (final g in schlafgaenge)
           if (taugtAlsVersteck(g)) g.ende,
     ],
     rng: Random(seed ^ _salzSchaefchen),
@@ -142,6 +160,7 @@ AufgabenPlaetze platziereAufgaben({
         maze,
         abstand,
         crystals,
+        vorDerTuer,
         laternenErlaubt(
           level: level,
           hoehe: maze.height,
@@ -176,16 +195,19 @@ List<Laterne> _waehleLaternen(
   Maze maze,
   Map<Cell, int> abstand,
   List<Cell> crystals,
+  Set<Cell> vorDerTuer,
   int soll,
   Random rng,
 ) {
   final kreuzungen = [
-    // Nie in den untersten 2 Zellreihen (dort liegt auch der Start) und nie
-    // in der Tor-Reihe.
+    // Nie in den untersten 2 Zellreihen (dort liegt auch der Start), nie in
+    // der Tor-Reihe und nie hinter der Tür: Dort endet das Level, die Laterne
+    // wäre nicht oder nur vor Rätsel 2 anzuzünden.
     for (var y = 2; y < maze.height; y++)
       if (y != maze.torReihe)
         for (var x = 0; x < maze.width; x++)
-          if (_istLaternenKreuzung(maze, Cell(x, y), abstand, crystals))
+          if (vorDerTuer.contains(Cell(x, y)) &&
+              _istLaternenKreuzung(maze, Cell(x, y), abstand, crystals))
             Cell(x, y),
   ];
   for (var n = soll; n > 0; n--) {
@@ -236,13 +258,20 @@ bool _istLaternenKreuzung(
 ) =>
     _offen(maze, c).length >= 3 &&
     abstand[c]! <= _maxNebenWeg &&
-    c != maze.exit &&
     !crystals.contains(c);
 
 class _Seitengang {
-  const _Seitengang(this.ende, this.abzweig, {required this.knick});
+  const _Seitengang(
+    this.ende,
+    this.abzweig, {
+    required this.nachbar,
+    required this.knick,
+  });
 
   final Cell ende;
+
+  /// Das einzige offene Nachbarfeld des Endes.
+  final Cell nachbar;
 
   /// Erste Kreuzung vom Ende aus.
   final Cell abzweig;
@@ -255,7 +284,8 @@ class _Seitengang {
 /// oder zu weit neben dem geplanten Weg beginnt.
 _Seitengang? _seitengang(Maze maze, Cell ende, Map<Cell, int> abstand) {
   var richtung = _offen(maze, ende).single;
-  var jetzt = maze.neighbor(ende, richtung);
+  final nachbar = maze.neighbor(ende, richtung);
+  var jetzt = nachbar;
   var knick = false;
   for (var tiefe = 1; tiefe <= _maxTiefe; tiefe++) {
     final weiter = [
@@ -265,7 +295,7 @@ _Seitengang? _seitengang(Maze maze, Cell ende, Map<Cell, int> abstand) {
     if (weiter.isEmpty) return null;
     if (weiter.length >= 2) {
       return abstand[jetzt]! <= _maxNebenWeg
-          ? _Seitengang(ende, jetzt, knick: knick)
+          ? _Seitengang(ende, jetzt, nachbar: nachbar, knick: knick)
           : null;
     }
     knick = knick || weiter.single != richtung;

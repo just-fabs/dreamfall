@@ -303,9 +303,10 @@ class Schafherde {
     return neu;
   }
 
-  /// Stellt die Kette nach einem Schritt von [ms] auf. [warten]: Ab jetzt
-  /// steht das Spiel (Rätsel offen), die Schäfchen stehen mit. [ruhig]:
-  /// „Animationen entfernen“.
+  /// Stellt die Kette nach einem Schritt der Nebel-Uhr von [ms] auf. [warten]:
+  /// Ab jetzt steht das Spiel (Rätsel offen). Die Schäfchen gleiten dann nur
+  /// noch vor dem Nebel her, ihre Laufbilder stehen. [ruhig]: „Animationen
+  /// entfernen“.
   void aufstellen(double ms, {required bool warten, required bool ruhig}) {
     final laenge = verlauf.laenge, schritt = laenge - _laengeVorher;
     _laengeVorher = laenge;
@@ -318,7 +319,7 @@ class Schafherde {
       final laeuft =
           !warten && neu.distanceTo(alt) > max(1e-9, _laufTempo * ms);
       s
-        .._gangMs = laeuft == s._laeuft ? s._gangMs + ms : 0
+        .._gangMs = laeuft != s._laeuft ? 0 : s._gangMs + (warten ? 0 : ms)
         .._laeuft = laeuft;
       final dx = neu.x - alt.x;
       if (dx.abs() > 1e-9) s._schautLinks = dx < 0;

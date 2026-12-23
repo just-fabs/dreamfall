@@ -113,18 +113,10 @@ class _Szene {
   }
 }
 
-/// Liegt das Schäfchen-Bett auf der Wand direkt unter dem Versteck?
-bool _ueberDemBett(DreamfallGame g) {
-  final l = g.layout, v = l.cellTile(g.session.plan.versteck!);
-  final (r, c) = l.torKachel!;
-  return v == (r - 1, c + (l.bettRechts ? 2 : -2));
-}
-
 Future<_Szene> _starte(
   WidgetTester tester,
   int level, {
   bool vonOben = false,
-  bool ueberDemBett = false,
   Gruselstufe gruselstufe = Gruselstufe.kuscheltier,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -141,12 +133,7 @@ Future<_Szene> _starte(
     );
     final p = g.session.plan, v = p.versteck;
     if (v == null || (seiteVon(p) == Seite.beide) != vonOben) continue;
-    if (_ueberDemBett(g) != ueberDemBett) continue;
     final weg = p.maze.shortestPath(v, p.maze.torOben!);
-    if (ueberDemBett) {
-      if (!freieSchafe(p, 1)) continue;
-      return _Szene(tester, g, key);
-    }
     if (weg.length < 5 || weg.take(4).any(p.crystals.contains)) continue;
     return _Szene(tester, g, key);
   }
@@ -176,22 +163,6 @@ void main() {
       await z.pruefeGesicht(b, rand: 2);
     });
   }
-
-  testWidgets('Versteck über dem Schäfchen-Bett: so liegt beides '
-      'übereinander', (tester) async {
-    final z = await _starte(tester, 4, ueberDemBett: true);
-    final s = z.g.session;
-    kommVorsTor(s);
-    insTor(s);
-    while (s.herde.abgaben.isEmpty || s.herde.abgaben.single.ms < 1800) {
-      await z.frames(1);
-    }
-    expect(s.versteck.lugt, isTrue);
-    s.paused = true;
-    await z.frames(60, 100);
-    final b = await z.bild();
-    await b.speichere(tester, 'la-b7-ueber-dem-bett', z.ausschnitt);
-  });
 
   testWidgets('Ohren-Bild und Blinzeln', (tester) async {
     final z = await _starte(tester, 4);

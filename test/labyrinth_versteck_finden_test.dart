@@ -136,21 +136,21 @@ void main() {
           final von = anlauf(s), ziel = davor(p);
           s.steer(richtung(von, ziel));
           if (key.$1 == 1) s.steer(zuGrummel(p));
-          while (!s.versteck.gefunden) {
+          solange(() => !s.versteck.gefunden, () {
             expect(s.mover.cell, von, reason: wo);
             expect(gekichert, 0);
             bild(s, dt);
             _haeltAbstand(s, wo);
-          }
+          });
           expect((s.mover.cell, s.mover.isMoving), (ziel, false), reason: wo);
           expect((gekichert, s.versteck.fundMs), (1, 0));
           // Er bleibt stehen, auch wenn das Kind weiter zu ihm wischt.
-          while (s.versteck.fundLaeuft) {
+          solange(() => s.versteck.fundLaeuft, () {
             s.steer(zuGrummel(p));
             bild(s, dt);
             _haeltAbstand(s, wo);
             expect(s.mover.cell, ziel);
-          }
+          });
           expect(gekichert, 1);
           // Danach ist die Zelle frei.
           s.steer(zuGrummel(p));
@@ -255,7 +255,7 @@ void main() {
         'beim Abtauchen', () {
       var n = 0;
       for (final level in _alleLevel) {
-        for (final p in plaeneMitVersteck(level)) {
+        for (final p in plaeneMitVersteck(level, seeds: 90)) {
           if (davor(p) != p.maze.torOben) continue;
           n++;
           for (final dt in [0.016, 0.05, 0.07, 0.1]) {
@@ -312,11 +312,13 @@ void main() {
           s
             ..steer(richtung(von, davor(p)))
             ..steer(zuGrummel(p));
-          while (!s.versteck.gefunden || s.versteck.fundLaeuft) {
+          bool laeuft() => !s.versteck.gefunden || s.versteck.fundLaeuft;
+          for (var i = 0; i < hoechstBilder && laeuft(); i++) {
             await pruefe();
             bild(s, 0.05);
             b.weiter(0.05);
           }
+          expect(laeuft(), isFalse, reason: '$key: kein Ende');
           expect(bilder, greaterThan(35));
         }
       },
@@ -360,9 +362,7 @@ void main() {
           final s = LevelSession(p);
           if (p.maze.torOben != null) {
             loeseRaetsel1(s);
-            while (!s.torOffen) {
-              s.update(0.1);
-            }
+            solange(() => !s.torOffen, () => s.update(0.1));
             stelle(s, p.maze.torUnten!);
             insTor(s);
           } else {
@@ -370,9 +370,7 @@ void main() {
           }
           if (p.versteck != null) {
             mitVersteck++;
-            while (!s.versteck.aktiv) {
-              bild(s, 0.05);
-            }
+            solange(() => !s.versteck.aktiv, () => bild(s, 0.05));
           }
           for (final ziel in [p.crystals.last, p.maze.exit]) {
             if (ziel == p.crystals.last && p.versteck != null) {
@@ -404,7 +402,7 @@ void main() {
         finde(s);
         nebelAuf(s, 2);
         var uhr = 0.0, gewichen = 0;
-        while (s.versteck.fundLaeuft) {
+        solange(() => s.versteck.fundLaeuft, () {
           expect(s.versteck.wegVonDerKante, isTrue);
           final vorher = s.fog.edge;
           s.update(dt);
@@ -415,7 +413,7 @@ void main() {
             expect(schub, closeTo(0.5, 1e-6));
             expect(uhr, inInclusiveRange(500 - 1e-6, 500 + dt * 1000));
           }
-        }
+        });
         expect(uhr, inInclusiveRange(1700 - 1e-6, 1700 + dt * 1000));
         expect(gewichen, 1);
         expect(licht, hasLength(1));
@@ -544,9 +542,7 @@ void main() {
         expect(r(), vorher, reason: 'Level $level');
         finde(s);
         expect(r(), vorher);
-        while (s.versteck.fundLaeuft) {
-          bild(s, 0.016);
-        }
+        solange(() => s.versteck.fundLaeuft, () => bild(s, 0.016));
         expect(r(), nachher, reason: 'Level $level');
         expect(
           s.grummelGroesse(stufe),
@@ -579,10 +575,10 @@ void main() {
         bild(s, 0.016);
         b.weiter(0.016);
         finde(s, jeBild: () => b.weiter(0.016));
-        while (s.versteck.fundLaeuft) {
+        solange(() => s.versteck.fundLaeuft, () {
           bild(s, 0.016);
           b.weiter(0.016);
-        }
+        });
         nebelAuf(s, 3);
         final soll = await _kopfHoehe(7);
         expect(soll, lessThan(await _kopfHoehe(8)));
@@ -612,7 +608,7 @@ void main() {
     nebelAuf(s, 2);
     List<int>? erstes;
     var ms = 0;
-    while (s.versteck.fundLaeuft) {
+    for (var i = 0; i < hoechstBilder && s.versteck.fundLaeuft; i++) {
       final p = await b.amVersteck();
       expect(p.mit(hex('#fbf7ee')), isNotEmpty, reason: 'Kulleraugen');
       expect(p.mit(hex('#fff6c2')), isEmpty, reason: 'kein Licht');
@@ -621,6 +617,7 @@ void main() {
       s.update(0.016);
       ms += 16;
     }
+    expect(s.versteck.fundLaeuft, isFalse, reason: 'kein Ende');
     expect(ms, inInclusiveRange(500, 516));
     expect(licht, 1);
     expect(s.fog.edge, closeTo(1.5, 0.05));
@@ -634,9 +631,7 @@ void main() {
       final s = versteckt(plaeneMitVersteck(4).first);
       finde(s);
       nebelAuf(s, 2);
-      while (s.versteck.fundMs < ms) {
-        s.update(0.016);
-      }
+      solange(() => s.versteck.fundMs < ms, () => s.update(0.016));
       return s;
     }
 
@@ -688,9 +683,7 @@ void main() {
         }
         expect((s.versteck.fundMs, s.fog.edge), (fund, kante));
         s.paused = false;
-        while (s.versteck.fundLaeuft) {
-          s.update(0.016);
-        }
+        solange(() => s.versteck.fundLaeuft, () => s.update(0.016));
         expect(s.fog.edge, closeTo(1.6, 0.11));
         zelleIstFrei(s);
       }
@@ -717,11 +710,11 @@ void main() {
         nebelAuf(s, s.plan.versteck!.y + 0.01);
         expect(s.unterNebel(s.plan.versteck!), isTrue);
         var gewichen = 0;
-        while (s.versteck.fundLaeuft) {
+        solange(() => s.versteck.fundLaeuft, () {
           final vorher = s.fog.edge;
           s.update(0.016);
           if (s.fog.edge < vorher) gewichen++;
-        }
+        });
         expect(gewichen, ms < 500 ? 1 : 0);
         expect(s.versteck.fundMs, inInclusiveRange(1700, 1716));
         expect(s.status, LevelStatus.playing);
