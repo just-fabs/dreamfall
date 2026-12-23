@@ -106,6 +106,7 @@ class VersteckComponent extends Component {
       items: items,
       ohneSaum: true,
       ohrenHoch: t % 2.4 < 0.2,
+      versteckAugen: r == 7,
     );
     g.flush();
   }

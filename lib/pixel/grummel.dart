@@ -46,6 +46,15 @@ const _lachBogen = {
   9: [(3, -3), (4, -3), (5, -3), (2, -2), (6, -2), (2, -1), (6, -1)],
 };
 
+/// Rechtes Auge im Versteck bei Radius 7 ab Grummels Mitte (Design-Spec 1.7),
+/// das linke ist gespiegelt.
+const _versteckWeiss = [(3, -4), (4, -4), (3, 0), (4, 0)];
+const _versteckIris = [(2, -3), (5, -3), (2, -2), (5, -2), (2, -1), (5, -1)];
+const _versteckPupille = [(3, -3), (4, -3), (3, -2), (4, -2), (3, -1), (4, -1)];
+
+/// Glanzpunkte links und rechts. Beide sitzen oben links in der Pupille.
+const _versteckGlanz = [(-4, -3), (3, -3)];
+
 /// So weit ragt Grummel samt allem, was er trägt, links und rechts über die
 /// Spalte seiner Mitte hinaus, in px (Design-Spec 1.6). Das Ärmchen zählt
 /// gesenkt, sonst schwankte der Wert beim Winken.
@@ -139,7 +148,9 @@ Map<GrummelSlot, Offset> grummelAnker(int cx, int cy, int r, int stufe) {
 ///
 /// Für das Versteck (11.4): [ohneSaum] führt den Körper gerade nach unten
 /// weiter, [ohrenHoch] hebt die Öhrchen um 1 px, [lachAugen] zeichnet Bögen
-/// statt der Kulleraugen.
+/// statt der Kulleraugen. [versteckAugen] zeichnet bei Radius 7 runde Augen
+/// ohne dunklen Rand, bei jedem anderen Radius ändert es nichts. Blinzeln und
+/// Lach-Augen gehen vor.
 void drawGrummelStufe(
   Px g,
   int cx,
@@ -154,6 +165,7 @@ void drawGrummelStufe(
   bool ohneSaum = false,
   bool ohrenHoch = false,
   bool lachAugen = false,
+  bool versteckAugen = false,
 }) {
   final st = stufe.clamp(0, 8);
   final rr = max(4, r);
@@ -271,6 +283,22 @@ void drawGrummelStufe(
     }
     if (blink) {
       g.rect(ex - er, ey, er * 2 + 1, 1, _out);
+      continue;
+    }
+    if (versteckAugen && rr == 7) {
+      for (final (punkte, farbe) in [
+        (_versteckWeiss, _w),
+        (_versteckIris, iris),
+        (_versteckPupille, _out),
+      ]) {
+        for (final (x, y) in punkte) {
+          g.px(cx + sd * x, cy + y, farbe);
+        }
+      }
+      g.flush(); // Pupillen unter die Glanzpunkte
+      for (final (x, y) in _versteckGlanz) {
+        if (x.sign == sd) g.px(cx + x, cy + y, _weiss);
+      }
       continue;
     }
     for (var yy = -er - 1; yy <= er + 1; yy++) {

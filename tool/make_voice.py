@@ -12,7 +12,9 @@ Pipeline je Clip: edge-tts -> Mono/24 kHz -> Stille am Anfang entfernt
 (0 ms), am Ende 80 ms Rest -> leichte Kompression -> Pegel auf -16 LUFS (loudnorm-Messung + exakter Gain,
 Limiter -4 dBFS) -> MP3 48 kbit/s -> True-Peak der MP3 nachmessen, ueber -1,5 dBFS
 Pegel senken und neu kodieren.  Unveraenderte Clips (Hash aus Text, Stimme,
-Rate, Pipeline-Version) werden uebersprungen (tool/voice_manifest.json).
+Rate, Pipeline-Version) werden uebersprungen. Die Hashes stehen in
+tool/voice_manifest.json: Die Datei beschreibt die Clips auf diesem Rechner und
+liegt wie sie nicht im Repo. Fehlt sie, wird alles neu erzeugt.
 
 Aufruf:
   python3 tool/make_voice.py            alle fehlenden/geaenderten Clips
@@ -165,6 +167,16 @@ def dart_str(s):
     return "'" + s.replace(" / ", "\\n") + "'"
 
 
+# Kommentar vor der Konstante einer ID in voice_lines.dart.
+DART_KOMMENTAR = {
+    "ende_titel": [
+        "// ENTFALLEN (UX-Spec 8.9.3, `ende_*`/`elabel_*`): Die guten Enden gibt es",
+        "// nicht mehr. IDs, Texte und Clips bleiben stabil, werden aber nirgends",
+        "// mehr gespielt (test/items_ui_test.dart prüft das).",
+    ],
+}
+
+
 def write_dart(rows):
     names = {r["id"]: camel(r["id"]) for r in rows}
     if len(set(names.values())) != len(names):
@@ -177,7 +189,9 @@ def write_dart(rows):
          "/// IDs aller Sprechtexte. Die Datei liegt unter `assets/voice/<id>.mp3`,",
          "/// außer bei den IDs in [voiceFileAlias].",
          "abstract final class VoiceLine {"]
-    o += [f"  static const {names[r['id']]} = '{r['id']}';" for r in rows]
+    for r in rows:
+        o += [f"  {zeile}" for zeile in DART_KOMMENTAR.get(r["id"], [])]
+        o.append(f"  static const {names[r['id']]} = '{r['id']}';")
     o += ["}", "",
           "/// Anzeigetext je ID (`\\n` = Zeilenumbruch), dieselbe Quelle wie der Ton.",
           "const Map<String, String> voiceLineText = {"]

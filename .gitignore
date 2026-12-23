@@ -49,3 +49,5 @@ app.*.map.json
 
 # Sprachclips werden beim Bau erzeugt (tool/make_voice.py), nicht versioniert
 /assets/voice/*.mp3
+# Hashes der Clips auf diesem Rechner (tool/make_voice.py)
+/tool/voice_manifest.json

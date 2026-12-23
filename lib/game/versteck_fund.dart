@@ -147,6 +147,8 @@ class VersteckFundComponent extends Component {
       begleiter: begleiter,
       items: items,
       lachAugen: a.lacht,
+      // Nur wer schon im Versteck so geschaut hat, sonst spränge der Blick.
+      versteckAugen: r0 == 7 && r == 7,
     );
     if (a.funkelt) {
       for (var k = 0; k < 6; k++) {
