@@ -165,6 +165,16 @@ def dart_str(s):
     return "'" + s.replace(" / ", "\\n") + "'"
 
 
+# Kommentar vor der Konstante einer ID in voice_lines.dart.
+DART_KOMMENTAR = {
+    "ende_titel": [
+        "// ENTFALLEN (UX-Spec 8.9.3, `ende_*`/`elabel_*`): Die guten Enden gibt es",
+        "// nicht mehr. IDs, Texte und Clips bleiben stabil, werden aber nirgends",
+        "// mehr gespielt (test/items_ui_test.dart prüft das).",
+    ],
+}
+
+
 def write_dart(rows):
     names = {r["id"]: camel(r["id"]) for r in rows}
     if len(set(names.values())) != len(names):
@@ -177,7 +187,9 @@ def write_dart(rows):
          "/// IDs aller Sprechtexte. Die Datei liegt unter `assets/voice/<id>.mp3`,",
          "/// außer bei den IDs in [voiceFileAlias].",
          "abstract final class VoiceLine {"]
-    o += [f"  static const {names[r['id']]} = '{r['id']}';" for r in rows]
+    for r in rows:
+        o += [f"  {zeile}" for zeile in DART_KOMMENTAR.get(r["id"], [])]
+        o.append(f"  static const {names[r['id']]} = '{r['id']}';")
     o += ["}", "",
           "/// Anzeigetext je ID (`\\n` = Zeilenumbruch), dieselbe Quelle wie der Ton.",
           "const Map<String, String> voiceLineText = {"]
