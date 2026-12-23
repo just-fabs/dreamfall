@@ -47,9 +47,7 @@ class _Szene {
   Future<void> finde() async {
     final s = g.session, m = s.plan.maze, v = s.plan.versteck!;
     loeseRaetsel1(s);
-    while (!s.torOffen) {
-      s.update(0.016);
-    }
+    solange(() => !s.torOffen, () => s.update(0.016));
     s
       ..started = true
       ..versteck.beginne(abtauchen: false);
@@ -72,9 +70,7 @@ class _Szene {
   /// Grummel und die Figur ganz darin zu sehen sind.
   Future<Pixel> bei(double ms, String name) async {
     final v = g.session.versteck;
-    while (v.fundMs < ms) {
-      await frames(1, 10);
-    }
+    await solangeAsync(() => v.fundMs < ms, () => frames(1, 10));
     expect(v.fundMs, inInclusiveRange(ms, ms + 10));
     final b = await SpielBild.von(tester, g, key);
     await b.speichere(tester, name, ausschnitt);

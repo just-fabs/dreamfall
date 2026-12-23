@@ -18,6 +18,7 @@ import 'helpers/schaefchen.dart';
 import 'helpers/spiel_bild.dart';
 import 'helpers/versteck.dart';
 import 'helpers/versteck_augen.dart';
+import 'helpers/versteck_fund.dart' show solange, solangeAsync;
 
 final _mund = hex('#5b2a3a');
 final _weiss = {hex('#ffffff'), hex('#fbf7ee')};
@@ -53,9 +54,7 @@ class _Szene {
   Future<void> amVersteck({double ms = 1000}) async {
     final s = g.session, m = s.plan.maze, v = s.plan.versteck!;
     loeseRaetsel1(s);
-    while (!s.torOffen) {
-      s.update(0.016);
-    }
+    solange(() => !s.torOffen, () => s.update(0.016));
     s
       ..started = true
       ..fog.elapsed = 0;
@@ -63,9 +62,7 @@ class _Szene {
     stelle(s, weg[3]);
     s.versteck.beginne(abtauchen: false);
     s.steer(richtung(weg[3], weg[2]));
-    while (s.mover.cell != weg[2]) {
-      await frames(1);
-    }
+    await solangeAsync(() => s.mover.cell != weg[2], () => frames(1));
     stelle(s, weg[2]);
     s.paused = true;
     await frames(60, 100);
@@ -223,9 +220,7 @@ void main() {
     await z.frames(60, 100);
     s.paused = false;
     insTor(s);
-    while (!s.versteck.aktiv) {
-      await z.frames(1, 10);
-    }
+    await solangeAsync(() => !s.versteck.aktiv, () => z.frames(1, 10));
     Rect kante() => Rect.fromLTWH(
       z.g.layout.mazeLeft,
       z.g.layout.cellCenter(0, s.fog.edge).dy - 24,
@@ -245,16 +240,12 @@ void main() {
 
     final voll = koerper(await z.bild());
     expect(voll, greaterThan(20));
-    while (s.versteck.ms < 200) {
-      await z.frames(1, 10);
-    }
+    await solangeAsync(() => s.versteck.ms < 200, () => z.frames(1, 10));
     var b = await z.bild();
     expect(s.versteck.tauchtAb, isTrue);
     expect(koerper(b), inExclusiveRange(0, voll));
     await b.speichere(tester, 'la-b7-abtauchen-200', kante());
-    while (s.versteck.tauchtAb) {
-      await z.frames(1, 10);
-    }
+    await solangeAsync(() => s.versteck.tauchtAb, () => z.frames(1, 10));
     b = await z.bild();
     expect(koerper(b), 0);
     await b.speichere(tester, 'la-b7-abtauchen-danach', kante());
