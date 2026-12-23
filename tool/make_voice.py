@@ -12,7 +12,9 @@ Pipeline je Clip: edge-tts -> Mono/24 kHz -> Stille am Anfang entfernt
 (0 ms), am Ende 80 ms Rest -> leichte Kompression -> Pegel auf -16 LUFS (loudnorm-Messung + exakter Gain,
 Limiter -4 dBFS) -> MP3 48 kbit/s -> True-Peak der MP3 nachmessen, ueber -1,5 dBFS
 Pegel senken und neu kodieren.  Unveraenderte Clips (Hash aus Text, Stimme,
-Rate, Pipeline-Version) werden uebersprungen (tool/voice_manifest.json).
+Rate, Pipeline-Version) werden uebersprungen. Die Hashes stehen in
+tool/voice_manifest.json: Die Datei beschreibt die Clips auf diesem Rechner und
+liegt wie sie nicht im Repo. Fehlt sie, wird alles neu erzeugt.
 
 Aufruf:
   python3 tool/make_voice.py            alle fehlenden/geaenderten Clips
